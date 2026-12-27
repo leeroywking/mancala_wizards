@@ -1,0 +1,289 @@
+import 'package:flutter/material.dart';
+
+import '../core/content.dart';
+import 'watercolor.dart';
+
+const fell = 'Fell';
+const hand = 'Hand';
+
+TextStyle ink(double size,
+        {Color color = Pal.ink,
+        bool italic = false,
+        bool title = false,
+        double? height}) =>
+    TextStyle(
+      fontFamily: title ? fell : hand,
+      fontSize: size,
+      color: color,
+      height: height,
+      fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+      decoration: TextDecoration.none,
+    );
+
+class _Painter extends CustomPainter {
+  _Painter(this.paintFn, [this.token]);
+  final void Function(Canvas, Size) paintFn;
+  final Object? token;
+  @override
+  void paint(Canvas canvas, Size size) => paintFn(canvas, size);
+  @override
+  bool shouldRepaint(_Painter old) => old.token != token;
+}
+
+/// Paper backdrop for every screen.
+class Paper extends StatelessWidget {
+  const Paper({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: CustomPaint(
+          painter: _Painter(paintPaper),
+          child: SafeArea(child: child),
+        ),
+      );
+}
+
+/// A washed panel with an ink edge.
+class WashCard extends StatelessWidget {
+  const WashCard(
+      {super.key,
+      required this.child,
+      this.color = Pal.paperDark,
+      this.padding = const EdgeInsets.all(10)});
+  final Widget child;
+  final Color color;
+  final EdgeInsets padding;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _Painter((canvas, size) {
+          final p = Path()
+            ..addRRect(RRect.fromRectAndRadius(
+                (Offset.zero & size).deflate(2), const Radius.circular(14)));
+          wash(canvas, p, color, alpha: 0.85, edge: 2.5);
+          inkLine(canvas, p, width: 1, alpha: 0.5);
+        }, color),
+        child: Padding(padding: padding, child: child),
+      );
+}
+
+class InkButton extends StatelessWidget {
+  const InkButton(this.label,
+      {super.key,
+      required this.onTap,
+      this.color = Pal.gold,
+      this.fontSize = 17,
+      this.selected = false});
+  final String label;
+  final VoidCallback? onTap;
+  final Color color;
+  final double fontSize;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: CustomPaint(
+          painter: _Painter((canvas, size) {
+            final p = blob(size.center(Offset.zero), size.width / 2 - 2,
+                size.height / 2 - 2, label.hashCode % 97,
+                wobble: 0.03, points: 14);
+            wash(canvas, p, color, alpha: selected ? 1 : 0.8, edge: 2);
+            inkLine(canvas, p, width: selected ? 2.4 : 1, alpha: 0.7);
+          }, '$label$selected$color'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(label, style: ink(fontSize)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HpBar extends StatelessWidget {
+  const HpBar(this.hp, this.max, {super.key, this.color = Pal.blood});
+  final int hp, max;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 20,
+        child: CustomPaint(
+          painter: _Painter((canvas, size) {
+            final r = (Offset.zero & size).deflate(1.5);
+            final frame = Path()
+              ..addRRect(RRect.fromRectAndRadius(r, const Radius.circular(9)));
+            wash(canvas, frame, Pal.paper, alpha: 0.9, edge: 0);
+            canvas.save();
+            canvas.clipPath(frame);
+            final w = r.width * (hp / max).clamp(0.0, 1.0);
+            wash(
+                canvas,
+                Path()..addRect(Rect.fromLTWH(r.left, r.top, w, r.height)),
+                color,
+                alpha: 0.8);
+            canvas.restore();
+            inkLine(canvas, frame, width: 1.2);
+          }, '$hp/$max'),
+          child: Center(child: Text('$hp / $max', style: ink(13))),
+        ),
+      );
+}
+
+class WizardPortrait extends StatelessWidget {
+  const WizardPortrait(this.robe, this.seed, {super.key, this.size = 46});
+  final Color robe;
+  final int seed;
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _Painter(
+              (canvas, s) => paintWizard(canvas, Offset.zero & s, robe, seed),
+              '$robe$seed'),
+        ),
+      );
+}
+
+class FamiliarIcon extends StatelessWidget {
+  const FamiliarIcon(this.id, {super.key, this.size = 44});
+  final FamiliarId id;
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _Painter(
+              (canvas, s) => paintFamiliar(canvas, Offset.zero & s, id), id),
+        ),
+      );
+}
+
+class SpellIcon extends StatelessWidget {
+  const SpellIcon(this.id, {super.key, this.size = 44});
+  final SpellId id;
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _Painter((canvas, s) {
+            final c = s.center(Offset.zero);
+            final col = spellColors[id]!;
+            wash(canvas, blob(c, s.width * 0.42, s.height * 0.36, id.index + 5),
+                col,
+                alpha: 0.55);
+            wash(canvas, blob(c, s.width * 0.22, s.height * 0.26, id.index + 9),
+                col,
+                alpha: 0.9);
+          }, id),
+          child: Center(
+              child: Text(spellOf(id).name[0],
+                  style: ink(size * 0.42, color: Pal.paper))),
+        ),
+      );
+}
+
+class MultBadge extends StatelessWidget {
+  const MultBadge(this.mult, {super.key});
+  final int mult;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 40,
+        height: 34,
+        child: CustomPaint(
+          painter: _Painter((canvas, s) {
+            wash(canvas, blob(s.center(Offset.zero), 18, 15, 77), Pal.gold,
+                alpha: 0.85);
+          }),
+          child: Center(child: Text('×$mult', style: ink(17))),
+        ),
+      );
+}
+
+class GoldTag extends StatelessWidget {
+  const GoldTag(this.gold, {super.key});
+  final int gold;
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 20,
+            height: 20,
+            child: CustomPaint(
+              painter: _Painter((canvas, s) {
+                final p = blob(s.center(Offset.zero), 8, 8, 5);
+                wash(canvas, p, Pal.gold, alpha: 1);
+                inkLine(canvas, p, width: 1);
+              }),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text('$gold', style: ink(19)),
+        ],
+      );
+}
+
+Future<void> showInfo(BuildContext context,
+    {required Widget icon,
+    required String name,
+    required String text,
+    String? actionLabel,
+    VoidCallback? onAction}) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: Pal.ink.withValues(alpha: 0.35),
+    builder: (ctx) => Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: WashCard(
+          color: Pal.paper,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(children: [
+                icon,
+                const SizedBox(width: 10),
+                Expanded(child: Text(name, style: ink(22))),
+              ]),
+              const SizedBox(height: 8),
+              Text(text, style: ink(16, height: 1.25)),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (actionLabel != null) ...[
+                    InkButton(actionLabel, color: Pal.blood, onTap: () {
+                      Navigator.of(ctx).pop();
+                      onAction?.call();
+                    }),
+                    const SizedBox(width: 10),
+                  ],
+                  InkButton('Close',
+                      color: Pal.sky, onTap: () => Navigator.of(ctx).pop()),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}

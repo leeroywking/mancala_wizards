@@ -1,0 +1,107 @@
+/// A run: the ladder of rivals, your gold, and the shop between duels.
+library;
+
+import 'dart:math';
+
+import 'content.dart';
+import 'duel.dart';
+
+class Shop {
+  final List<FamiliarId?> familiarOffers;
+  final List<SpellId?> spellOffers;
+  int rerollCost = 2;
+  Shop(this.familiarOffers, this.spellOffers);
+}
+
+class RunState {
+  final Random rng;
+  int gold = 0;
+  int rivalIndex = 0;
+  final List<FamiliarId> familiars = [];
+  final List<SpellId> spellBook = [];
+  Shop? shop;
+
+  RunState([Random? rng]) : rng = rng ?? Random();
+
+  Rival get rival => rivals[rivalIndex];
+  bool get lastRival => rivalIndex == rivals.length - 1;
+
+  /// Three familiars to choose a free starting companion from.
+  List<FamiliarId> startingChoices() =>
+      (FamiliarId.values.toList()..shuffle(rng)).take(3).toList();
+
+  DuelState startDuel() => DuelState(
+        playerHp: playerMaxHp,
+        rival: rival,
+        familiars: List.of(familiars),
+        rng: rng,
+      );
+
+  /// Gold for winning: a flat purse, a bonus for health left, plus
+  /// anything earned inside the duel.
+  int reward(DuelState d) => 6 + d.hp[0] ~/ 8 + d.bonusGold;
+
+  void openShop() {
+    shop = Shop(_rollFamiliars(), _rollSpells());
+  }
+
+  List<FamiliarId?> _rollFamiliars() {
+    final pool = FamiliarId.values.where((f) => !familiars.contains(f)).toList()
+      ..shuffle(rng);
+    return List<FamiliarId?>.of(pool.take(3));
+  }
+
+  List<SpellId?> _rollSpells() => List.generate(
+      2, (_) => SpellId.values[rng.nextInt(SpellId.values.length)]);
+
+  bool canBuyFamiliar(int slot) {
+    final f = shop?.familiarOffers[slot];
+    return f != null &&
+        gold >= familiarOf(f).price &&
+        familiars.length < maxFamiliars;
+  }
+
+  void buyFamiliar(int slot) {
+    if (!canBuyFamiliar(slot)) return;
+    final f = shop!.familiarOffers[slot]!;
+    gold -= familiarOf(f).price;
+    familiars.add(f);
+    shop!.familiarOffers[slot] = null;
+  }
+
+  bool canBuySpell(int slot) {
+    final s = shop?.spellOffers[slot];
+    return s != null &&
+        gold >= spellOf(s).price &&
+        spellBook.length < maxSpells;
+  }
+
+  void buySpell(int slot) {
+    if (!canBuySpell(slot)) return;
+    final s = shop!.spellOffers[slot]!;
+    gold -= spellOf(s).price;
+    spellBook.add(s);
+    shop!.spellOffers[slot] = null;
+  }
+
+  int sellValue(FamiliarId f) => familiarOf(f).price ~/ 2;
+
+  void sellFamiliar(FamiliarId f) {
+    if (familiars.remove(f)) gold += sellValue(f);
+  }
+
+  bool get canReroll => shop != null && gold >= shop!.rerollCost;
+
+  void reroll() {
+    if (!canReroll) return;
+    final s = shop!;
+    gold -= s.rerollCost;
+    s.rerollCost++;
+    s.familiarOffers
+      ..clear()
+      ..addAll(_rollFamiliars());
+    s.spellOffers
+      ..clear()
+      ..addAll(_rollSpells());
+  }
+}

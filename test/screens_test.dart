@@ -1,0 +1,173 @@
+// Plays a whole run through the real widgets and saves screenshots.
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mancala_wizards/core/ai.dart';
+import 'package:mancala_wizards/core/content.dart';
+import 'package:mancala_wizards/game/run_controller.dart';
+import 'package:mancala_wizards/main.dart';
+
+final outDir = Platform.environment['SHOT_DIR'];
+
+Future<void> shot(WidgetTester tester, GlobalKey key, String name) async {
+  if (outDir == null) return;
+  await tester.runAsync(() async {
+    final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final img = await b.toImage(pixelRatio: 2);
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    File('$outDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+}
+
+void main() {
+  testWidgets('full run through the UI', (tester) async {
+    for (final f in {
+      'IMFeENrm28P': 'Fell',
+      'IMFeENit28P': 'Fell',
+      'PatrickHand-Regular': 'Hand'
+    }.entries) {
+      final data = File('assets/fonts/${f.key}.ttf').readAsBytesSync();
+      await (FontLoader(f.value)
+            ..addFont(Future.value(ByteData.view(data.buffer))))
+          .load();
+    }
+    tester.view.physicalSize = const Size(1640, 760);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final c = RunController(rng: Random(4));
+    final key = GlobalKey();
+    await tester
+        .pumpWidget(RepaintBoundary(key: key, child: MancalaWizardsApp(c)));
+    await shot(tester, key, '1_title');
+
+    await tester.tap(find.text('Begin a run'));
+    await tester.pump();
+    await shot(tester, key, '2_pick');
+    await tester.tap(find.text('Choose').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(c.phase, Phase.duel);
+    await shot(tester, key, '3_duel_start');
+
+    c.speed = 4;
+    var shots = 0;
+    c.run.gold = 30; // enough to exercise the shop
+    c.run.spellBook.addAll([SpellId.kindle, SpellId.mend]);
+    var guard = 0;
+    while (c.phase != Phase.victory && c.phase != Phase.defeat) {
+      expect(++guard < 3000, isTrue);
+      switch (c.phase) {
+        case Phase.duel:
+          if (c.playerCanAct) {
+            final move = chooseMove(c.duel!, 2, Random(guard));
+            c.tapPit(0, move);
+          }
+          await tester.pump(const Duration(milliseconds: 60));
+          if (guard % 40 == 20 && shots < 4) {
+            await shot(tester, key, '4_duel_mid_${shots++}');
+          }
+        case Phase.won:
+          await tester.pump(const Duration(milliseconds: 300));
+          await shot(tester, key, '5_won_${c.run.rivalIndex}');
+          await tester.tap(find.text('Visit the stall'));
+          await tester.pump();
+        case Phase.shop:
+          await shot(tester, key, '6_shop_${c.run.rivalIndex}');
+          c.shopAction((r) {
+            r.buyFamiliar(0);
+            r.buySpell(0);
+          });
+          await tester.pump();
+          await shot(tester, key, '7_shop_bought_${c.run.rivalIndex}');
+          await tester.tap(find.text('To the duel'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+        default:
+          fail('unexpected phase ${c.phase}');
+      }
+    }
+    await tester.pump(const Duration(seconds: 2));
+    await shot(tester, key, '8_end');
+    // ignore: avoid_print
+    print('run ended in ${c.phase} at duel ${c.run.rivalIndex + 1}');
+  });
+
+  testWidgets('tapping a pit on the board sows it', (tester) async {
+    tester.view.physicalSize = const Size(1640, 760);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final c = RunController(rng: Random(4), speed: 0);
+    await tester.pumpWidget(MancalaWizardsApp(c));
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Board area is between the 54px top bar and 60px bottom bar.
+    // Third player pit: column 2 of 6, bottom row.
+    const w = 820.0, h = 380.0 - 54 - 60;
+    final bodyW = w - 12, storeW = bodyW * 0.125;
+    final colW = (bodyW - 2 * storeW) / 6;
+    final x = 6 + storeW + colW * 2.5;
+    final y = 54 + 4 + (h - 8) * 0.71;
+    await tester.tapAt(Offset(x, y));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(c.duel!.board.count(0, 2), 0);
+    expect(c.duel!.hp[1], lessThan(rivals[0].hp));
+  });
+
+  testWidgets('small screen, full bars, spells cast through the UI',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720); // 640 x 360 dp
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final c = RunController(rng: Random(9), speed: 0);
+    await tester.pumpWidget(MancalaWizardsApp(c));
+    c.newRun();
+    c.run.familiars.addAll([FamiliarId.owl, FamiliarId.toad, FamiliarId.fox]);
+    c.run.spellBook.addAll([SpellId.kindle, SpellId.mend, SpellId.gust]);
+    c.pickFamiliar(FamiliarId.moth);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+
+    // Mend: tap to select, tap again to cast.
+    c.duel!.hp[0] = 20;
+    await tester.tap(find.text('Mend'));
+    await tester.pump();
+    expect(c.targeting, 1);
+    await tester.tap(find.text('Mend'));
+    await tester.pump();
+    expect(c.duel!.hp[0], 32);
+    expect(c.run.spellBook, [SpellId.kindle, SpellId.gust]);
+
+    // Kindle: select, then tap the first player pit on the board.
+    await tester.tap(find.text('Kindle'));
+    await tester.pump();
+    const w = 640.0, h = 360.0 - 54 - 60;
+    final bodyW = w - 12, storeW = bodyW * 0.125;
+    final colW = (bodyW - 2 * storeW) / 6;
+    await tester
+        .tapAt(Offset(6 + storeW + colW * 0.5, 54 + 4 + (h - 8) * 0.71));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(c.duel!.board.count(0, 0), 6);
+    expect(c.run.spellBook, [SpellId.gust]);
+    expect(c.duel!.current, 0);
+
+    // Shop and pick screens at this size too.
+    c.run.gold = 20;
+    c.toShop();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    c.newRun();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+}
