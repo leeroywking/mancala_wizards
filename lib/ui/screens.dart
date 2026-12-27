@@ -920,63 +920,73 @@ class _MenuButton extends StatelessWidget {
   const _MenuButton(this.c);
   final RunController c;
   @override
-  Widget build(BuildContext context) => InkButton('Menu',
-      key: const Key('menu'),
-      color: Pal.sky,
-      fontSize: 14,
-      onTap: () => showDialog<void>(
+  Widget build(BuildContext context) =>
+      InkButton('Menu', key: const Key('menu'), color: Pal.sky, fontSize: 14,
+          onTap: () {
+        var sure = false;
+        showDialog<void>(
             context: context,
             barrierColor: Pal.ink.withValues(alpha: 0.35),
-            builder: (ctx) => Center(
-              child: Material(
-                type: MaterialType.transparency,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                      color: Pal.paper,
-                      borderRadius: BorderRadius.circular(18)),
-                  child: WashCard(
-                    color: Pal.paper,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 26, vertical: 10),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('Paused', style: ink(26, title: true)),
-                          Text(
-                              '${difficulties[c.run.difficulty].name}  ·  '
-                              'duel ${c.run.rivalIndex + 1} of $runLength',
-                              style: ink(14, italic: true)),
-                          const SizedBox(height: 8),
-                          InkButton('Back to the game',
-                              onTap: () => Navigator.of(ctx).pop()),
-                          const SizedBox(height: 6),
-                          InkButton('Save and quit to title',
-                              key: const Key('saveQuit'),
-                              color: Pal.sky,
-                              fontSize: 15, onTap: () {
-                            Navigator.of(ctx).pop();
-                            c.toTitle();
-                          }),
-                          const SizedBox(height: 6),
-                          InkButton('Give up this run',
-                              key: const Key('giveUp'),
-                              color: Pal.blood,
-                              fontSize: 15, onTap: () {
-                            Navigator.of(ctx).pop();
-                            c.abandon();
-                          }),
-                          const SizedBox(height: 4),
-                          Text('A duel in progress restarts when you return.',
-                              style: ink(12, italic: true)),
-                        ],
+            builder: (ctx) => StatefulBuilder(
+                  builder: (ctx, setState) => Center(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                            color: Pal.paper,
+                            borderRadius: BorderRadius.circular(18)),
+                        child: WashCard(
+                          color: Pal.paper,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 26, vertical: 10),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('Paused', style: ink(26, title: true)),
+                                Text(
+                                    '${difficulties[c.run.difficulty].name}  ·  '
+                                    'duel ${c.run.rivalIndex + 1} of $runLength',
+                                    style: ink(14, italic: true)),
+                                const SizedBox(height: 8),
+                                InkButton('Back to the game',
+                                    onTap: () => Navigator.of(ctx).pop()),
+                                const SizedBox(height: 6),
+                                InkButton('Save and quit to title',
+                                    key: const Key('saveQuit'),
+                                    color: Pal.sky,
+                                    fontSize: 15, onTap: () {
+                                  Navigator.of(ctx).pop();
+                                  c.toTitle();
+                                }),
+                                const SizedBox(height: 6),
+                                InkButton(
+                                    sure
+                                        ? 'Really give up? Tap again'
+                                        : 'Give up this run',
+                                    key: const Key('giveUp'),
+                                    color: Pal.blood,
+                                    fontSize: 15, onTap: () {
+                                  if (!sure) {
+                                    setState(() => sure = true);
+                                    return;
+                                  }
+                                  Navigator.of(ctx).pop();
+                                  c.abandon();
+                                }),
+                                const SizedBox(height: 4),
+                                Text(
+                                    'A duel in progress restarts when you return.',
+                                    style: ink(12, italic: true)),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          ));
+                ));
+      });
 }
 
 /// The teacher's panel during scripted lessons: what to do, then what

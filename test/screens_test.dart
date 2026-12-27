@@ -13,6 +13,7 @@ import 'package:mancala_wizards/game/run_controller.dart';
 import 'package:mancala_wizards/game/tutorial.dart';
 import 'package:mancala_wizards/main.dart';
 import 'package:mancala_wizards/ui/art.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final outDir = Platform.environment['SHOT_DIR'];
 
@@ -351,6 +352,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('giveUp')));
     await tester.pump();
+    expect(c.phase, Phase.intro); // asks first
+    expect(find.text('Really give up? Tap again'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('giveUp')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(c.phase, Phase.title);
     expect(c.hasSave, isFalse);
@@ -406,5 +411,82 @@ void main() {
     c.newRun();
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quitting while a turn plays back leaves the run intact',
+      (tester) async {
+    tester.view.physicalSize = const Size(1640, 760);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final c = RunController(rng: Random(4), speed: 1, rules: const Rules());
+    await tester.pumpWidget(MancalaWizardsApp(c));
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    c.beginDuel();
+    await tester.pump();
+    final saved = c.store.read();
+    c.duel!.hp[0] = 1; // the rival's answer would finish the player
+    c.tapPit(0, 0);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(c.busy, isTrue);
+    c.toTitle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    expect(c.phase, Phase.title);
+    expect(c.store.read(), saved);
+    expect(tester.takeException(), isNull);
+
+    // Same in the tutorial's practice duel.
+    c.startTutorial();
+    for (var i = 0; i < lessons.length; i++) {
+      c.nextLesson();
+    }
+    await tester.pump();
+    c.tapPit(0, 0);
+    await tester.pump(const Duration(milliseconds: 150));
+    c.toTitle();
+    await tester.pump(const Duration(seconds: 6));
+    expect(c.phase, Phase.title);
+    expect(c.inTutorial, isFalse);
+  });
+
+  testWidgets('a won duel is saved and resumes at its reward', (tester) async {
+    final c = RunController(rng: Random(4), speed: 0, rules: const Rules());
+    c.newRun(1);
+    c.pickFamiliar(c.picks.first);
+    c.run.rivalIndex = 2; // a boss
+    c.beginDuel();
+    c.duel!.hp[1] = 1;
+    var guard = 0;
+    while (c.phase == Phase.duel && guard++ < 200) {
+      await c.tapPit(0, c.duel!.legalMoves().last);
+    }
+    expect(c.phase, Phase.won);
+    final gold = c.run.gold;
+    expect(gold, greaterThan(0));
+    c.toTitle();
+    expect(c.hasSave, isTrue);
+    c.continueRun();
+    expect(c.phase, Phase.boon);
+    expect(c.run.gold, gold);
+    expect(c.run.rivalIndex, 2);
+  });
+
+  test('the preferences store keeps and clears a save', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = PrefsStore(await SharedPreferences.getInstance());
+    expect(store.read(), isNull);
+    final c = RunController(rng: Random(1), store: store);
+    c.newRun(2);
+    c.pickFamiliar(c.picks.first);
+    expect(store.read(), isNotNull);
+    final again = RunController(store: store)..continueRun();
+    expect(again.phase, Phase.intro);
+    expect(again.run.toJson(), c.run.toJson());
+    again.abandon();
+    expect(store.read(), isNull);
+    store.write('not json');
+    RunController(store: store).continueRun(); // a bad save is dropped
+    expect(store.read(), isNull);
   });
 }

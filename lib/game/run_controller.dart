@@ -102,11 +102,12 @@ class RunController extends ChangeNotifier {
   void _save() {
     if (inTutorial) return;
     store.write(jsonEncode({
-      'phase': phase == Phase.shop
-          ? 'shop'
-          : phase == Phase.boon
-              ? 'boon'
-              : 'intro',
+      'phase': switch (phase) {
+        Phase.shop => 'shop',
+        Phase.boon => 'boon',
+        Phase.won => 'won',
+        _ => 'intro',
+      },
       'run': run.toJson()
     }));
   }
@@ -121,6 +122,11 @@ class RunController extends ChangeNotifier {
       difficulty = run.difficulty;
       lesson = null;
       _tutor = null;
+      if (j['phase'] == 'won') {
+        // The duel was already won: go on to its boon or the stall.
+        afterWin();
+        return;
+      }
       phase = j['phase'] == 'shop' && run.shop != null
           ? Phase.shop
           : j['phase'] == 'boon' && run.boonOffer != null
@@ -245,6 +251,7 @@ class RunController extends ChangeNotifier {
       final l = lessons[lesson!];
       busy = true;
       await _show(d.play(pit));
+      if (!_live(d)) return;
       busy = false;
       lessonText = l.after[lessonTap];
       lessonTap++;
@@ -267,12 +274,18 @@ class RunController extends ChangeNotifier {
     final d = duel!;
     busy = true;
     await _show(action());
-    while (d.winner == null && d.current == 1) {
+    while (_live(d) && d.winner == null && d.current == 1) {
       await _wait(500);
+      if (!_live(d)) return;
       await _show(d.play(chooseMove(d, rival.level, _rng)));
     }
+    if (!_live(d)) return;
     _afterAction();
   }
+
+  /// Whether [d] is still the duel on screen. The player can leave through
+  /// the menu while a turn is playing back; that playback must then stop.
+  bool _live(DuelState d) => identical(d, duel) && phase == Phase.duel;
 
   void _afterAction() {
     final d = duel!;
@@ -285,7 +298,11 @@ class RunController extends ChangeNotifier {
     } else if (d.winner == 0) {
       lastReward = run.finishDuel(d);
       phase = run.lastRival ? Phase.victory : Phase.won;
-      if (run.lastRival) store.write(null);
+      if (run.lastRival) {
+        store.write(null);
+      } else {
+        _save();
+      }
     } else if (d.winner == 1) {
       phase = Phase.defeat;
       if (run.feathers == 0) store.write(null);
@@ -311,7 +328,9 @@ class RunController extends ChangeNotifier {
   };
 
   Future<void> _show(List<DuelEvent> events) async {
+    final d = duel;
     for (final e in events) {
+      if (d == null || !_live(d)) return;
       view = e.snap;
       if (e.text.isNotEmpty) {
         banner = e.type == EvType.score
@@ -374,6 +393,10 @@ class RunController extends ChangeNotifier {
   void toTitle() {
     lesson = null;
     _tutor = null;
+    duel = null;
+    view = null;
+    busy = false;
+    targeting = null;
     phase = Phase.title;
     notifyListeners();
   }

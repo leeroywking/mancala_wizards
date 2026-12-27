@@ -40,9 +40,11 @@ stones (ember = 3 chips, star = +1 mult, gold = 1 gold) scattered on both
 rows. This follows the usual advice to prefer "input" randomness, which
 shapes the choices you are given, over "output" randomness, which rolls dice
 on the result of a choice, and Richard Garfield's point that luck lets a
-weaker player win sometimes. In the simulator it narrowed the gap between a
-careless and a planning player on Adept from 23% v 83% of runs won to
-about 27% v 67%.
+weaker player win sometimes. In the simulator the coin toss did most of the
+work, the uneven layout some, and the special stones none (they are there
+for flavour). Together with roughly 40% less rival health to compensate,
+the gap between a careless and a planning player on Adept went from
+23% v 83% of runs won to about 27% v 67%.
 
 ## Headless simulator
 

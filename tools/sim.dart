@@ -166,8 +166,8 @@ Future<void> combos(int games) async {
   for (final player in [1, 3]) {
     // A rival the bare player beats about a third of the time.
     final rival = player == 1
-        ? const Rival('Dummy', '', 110, 1, 1, 0)
-        : const Rival('Dummy', '', 170, 1, 3, 0);
+        ? const Rival('Dummy', '', 80, 1, 1, 0)
+        : const Rival('Dummy', '', 115, 1, 3, 0);
     print('\nAs ${aiLevels[player].name} against a '
         '${aiLevels[rival.level].name} with ${rival.hp}hp, $games duels each');
     final none = await duelRate(rival, const [], player, games);
