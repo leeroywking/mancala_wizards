@@ -56,12 +56,12 @@ class DuelGame extends FlameGame {
         }
       case EvType.score:
         board.strike(e.text, e.side);
-        _sparks(
-            centre, e.side == 0 ? Pal.gold : Pal.blood, 10 + min(e.amount, 50));
+        _sparks(board.centreOf(Spot.store(1 - e.side)),
+            e.side == 0 ? Pal.gold : Pal.blood, 10 + min(e.amount, 50));
       case EvType.extraTurn:
-        _float(e.text, centre + const Offset(0, 30), Pal.gold, 18);
+        _float('Extra turn!', centre + const Offset(0, -34), Pal.gold, 20);
       case EvType.sweep || EvType.refill:
-        _float(e.text, centre + const Offset(0, 30), Pal.ink, 18);
+        break; // told in the banner
       case EvType.spell:
         final at = e.spot == null ? centre : board.centreOf(e.spot!);
         _float(e.text, at, Pal.teal, 22);
@@ -286,9 +286,10 @@ class BoardComponent extends PositionComponent with TapCallbacks {
             Spot.store(side),
             k == shown - 1);
       }
-      _label(canvas, '${store.length}',
-          sc + Offset(0, sry + 4 - _body.height * 0.02), 15,
-          bold: true);
+      final lc = Offset(sc.dx + (side == 0 ? -1 : 1) * srx * 1.35,
+          sc.dy + (side == 0 ? 1 : -1) * sry * 0.95);
+      wash(canvas, blob(lc, 13, 12, 90 + side), Pal.paper, alpha: 0.92);
+      _label(canvas, '${store.length}', lc, 15, bold: true);
 
       // Pits.
       for (var i = 0; i < Board.pitsPerSide; i++) {
@@ -390,7 +391,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
             fontFamily: fontFamily,
             fontSize: size,
             color: color ?? Pal.ink.withValues(alpha: bold ? 0.95 : 0.75),
-            shadows: color == null
+            shadows: !bold
                 ? null
                 : const [
                     Shadow(color: Pal.paper, blurRadius: 5),

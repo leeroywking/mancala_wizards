@@ -3,7 +3,8 @@
 
   python gen.py specs.json out_dir [--steps 30]
 
-Each spec: {"key", "prompt", "w", "h", "seed"}. Existing files are skipped.
+Each spec: {"key", "prompt", "w", "h", "seed"}, plus optional "style" (replaces
+the shared style prefix) and "neg" (extra negative prompt). Existing files are skipped.
 """
 import json
 import sys
@@ -30,7 +31,8 @@ def main():
     pipe = QwenImagePipeline.from_pretrained("Qwen/Qwen-Image", torch_dtype=torch.bfloat16).to("cuda")
     print(f"loaded in {time.time() - t:.0f}s", flush=True)
     for s in todo:
-        img = pipe(prompt=STYLE + s["prompt"], negative_prompt=NEG, width=s.get("w", 1024),
+        img = pipe(prompt=s.get("style", STYLE) + s["prompt"],
+                   negative_prompt=NEG + s.get("neg", ""), width=s.get("w", 1024),
                    height=s.get("h", 1024), num_inference_steps=steps, true_cfg_scale=4.0,
                    generator=torch.Generator("cpu").manual_seed(s.get("seed", 7))).images[0]
         img.save(out / f"{s['key']}.png")

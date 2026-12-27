@@ -13,17 +13,17 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 
-def cutout(im, tol=22):
+def cutout(im, tol=22, seal=13):
     rgb = np.asarray(im.convert("RGB")).astype(np.float32)
     white = (rgb.min(axis=2) > 255 - tol).astype(np.uint8) * 255
     # Shrink the white first so the fill cannot leak through gaps in an outline
     # (a white beard, say), then grow the filled backdrop back out.
-    m = Image.fromarray(white).filter(ImageFilter.MinFilter(13)).copy()
+    m = Image.fromarray(white).filter(ImageFilter.MinFilter(seal)).copy()
     w, h = m.size
     for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (w // 2, 0), (w // 2, h - 1), (0, h // 2), (w - 1, h // 2)]:
         if m.getpixel((x, y)) == 255:
             ImageDraw.floodfill(m, (x, y), 128)
-    grown = Image.fromarray(((np.asarray(m) == 128) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(15))
+    grown = Image.fromarray(((np.asarray(m) == 128) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(seal + 2))
     bg = (np.asarray(grown) == 255) & (white == 255)
     inside = Image.fromarray((~bg).astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(1.2))
     inside = np.asarray(inside).astype(np.float32) / 255
@@ -68,12 +68,19 @@ def main():
         k = f.stem
         im = Image.open(f)
         if k in ("wood", "paper"):
-            im.convert("RGB").resize((1280, 714), Image.LANCZOS).save(out / f"{k}.jpg", quality=86)
+            # Crop off the unpainted margin; deepen the wood so bowls stand out.
+            w, h = im.size
+            m = 0.06 if k == "wood" else 0.04
+            im = im.convert("RGB").crop((int(w * m), int(h * m), int(w * (1 - m)), int(h * (1 - m))))
+            if k == "wood":
+                im = Image.blend(im, Image.new("RGB", im.size, (120, 78, 40)), 0.28)
+            im.resize((1280, 714), Image.LANCZOS).save(out / f"{k}.jpg", quality=86)
         elif k == "title":
             im.convert("RGB").resize((900, 900), Image.LANCZOS).save(out / "title.jpg", quality=88)
         else:
-            c = trim(cutout(im))
             kind = k.split("_")[0]
+            # Pale glass stones have faint outlines: seal harder so they stay solid.
+            c = trim(cutout(im, seal=45) if kind in ("stone", "coin") else cutout(im))
             if kind not in ("store",):
                 c = square(c)
             fit(c, SIZES[kind]).save(out / f"{k}.png", optimize=True)

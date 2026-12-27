@@ -69,19 +69,22 @@ class Art {
 
   /// Draw [im] fitted inside [box] (keeping its shape), optionally rotated.
   static void contain(ui.Canvas canvas, ui.Image im, ui.Rect box,
-      {double turn = 0, double alpha = 1}) {
+      {double turn = 0, double alpha = 1, bool multiply = false}) {
     final s = min(box.width / im.width, box.height / im.height);
     final dst = ui.Rect.fromCenter(
         center: ui.Offset.zero, width: im.width * s, height: im.height * s);
     canvas.save();
     canvas.translate(box.center.dx, box.center.dy);
     if (turn != 0) canvas.rotate(turn);
-    _paint.color = ui.Color.fromRGBO(255, 255, 255, alpha);
+    _paint
+      ..color = ui.Color.fromRGBO(255, 255, 255, alpha)
+      ..blendMode = multiply ? ui.BlendMode.multiply : ui.BlendMode.srcOver;
     canvas.drawImageRect(
         im,
         ui.Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
         dst,
         _paint);
+    _paint.blendMode = ui.BlendMode.srcOver;
     canvas.restore();
   }
 

@@ -67,6 +67,22 @@ class WashCard extends StatelessWidget {
       );
 }
 
+/// A painting on white, multiplied onto the paper so the white disappears.
+class PaintedScene extends StatelessWidget {
+  const PaintedScene(this.name, {super.key});
+  final String name;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.infinite,
+        painter: _Painter((canvas, s) {
+          final art = Art.of(name);
+          if (art != null) {
+            Art.contain(canvas, art, Offset.zero & s, multiply: true);
+          }
+        }, name),
+      );
+}
+
 class InkButton extends StatelessWidget {
   const InkButton(this.label,
       {super.key,
@@ -103,7 +119,10 @@ class InkButton extends StatelessWidget {
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(label, style: ink(fontSize)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: ink(fontSize)),
+                ),
               ),
             ),
           ),

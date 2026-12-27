@@ -1,0 +1,20 @@
+[
+ {
+  "key": "wood",
+  "style": "Loose watercolor painting, soft washes, visible paper grain. ",
+  "prompt": "Extreme close-up of a smooth warm honey-coloured wooden board, soft flowing wood grain lines, flat top-down view, evenly lit, the wood surface fills the entire frame from edge to edge, nothing else in the picture.",
+  "neg": ", book, table edge, table legs, objects, people, characters, shadow, floor",
+  "w": 1664,
+  "h": 928,
+  "seed": 11
+ },
+ {
+  "key": "paper",
+  "style": "",
+  "prompt": "Plain blank cream-coloured handmade watercolor paper texture, subtle paper grain, an extremely faint uneven pale ochre tint, a few tiny pale speckles, flat, even, empty, fills the entire frame from edge to edge.",
+  "neg": ", drawing, branches, trees, lines, strong colour, blotches, objects, characters",
+  "w": 1664,
+  "h": 928,
+  "seed": 11
+ }
+]

@@ -37,12 +37,9 @@ class TitleScreen extends StatelessWidget {
               child: Center(
                 child: Art.of('title') == null
                     ? const WizardPortrait(Pal.teal, 2, size: 210)
-                    : Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: RawImage(image: Art.of('title')),
-                        ),
+                    : const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: PaintedScene('title'),
                       ),
               ),
             ),
