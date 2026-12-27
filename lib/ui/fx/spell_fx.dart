@@ -479,6 +479,29 @@ class SpellFx {
     }
   }
 
+  /// The board being dealt: washes of sky and lilac pooling in the middle
+  /// while a ring of stars stirs them round, for [life] seconds.
+  void stir(Offset centre, double rx, double ry, double life) {
+    for (var i = 0; i < 2; i++) {
+      final at = centre + Offset((i == 0 ? -1 : 1) * rx * 0.5, 0);
+      bloom(at, Pal.sky, ry * 1.9, delay: i * 0.06, life: life * 0.9);
+      bloom(at, lighten(Pal.arcane, 0.5), ry * 1.2,
+          delay: life * 0.18 + i * 0.06, life: life * 0.65, gain: 0.7);
+    }
+    ripple(centre, Pal.sky, ry * 2.1, delay: life * 0.4, life: life * 0.6);
+    const n = 12;
+    for (var i = 0; i < n; i++) {
+      _spawn(_Kind.orbit, life * 0.9, i.isEven ? Pal.gold : Pal.glow,
+          delay: i * 0.012, size: i.isEven ? 7 : 5)
+        ..ax = centre.dx
+        ..ay = centre.dy
+        ..bx = 2 * pi * 1.25
+        ..cx = rx * (i.isEven ? 1.18 : 0.8)
+        ..cy = ry * (i.isEven ? 1.25 : 0.85)
+        ..seed = i / n * 2 * pi;
+    }
+  }
+
   /// A cast spell: a bloom of its colour and a scatter of twinkles.
   void spell(Offset at, Color color, double pitR) {
     bloom(at, color, pitR * 1.7, life: 0.9);
