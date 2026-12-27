@@ -18,6 +18,8 @@ class Pal {
   static const gold = Color(0xFFD9A441);
   static const blood = Color(0xFFC4574E);
   static const teal = Color(0xFF4F8F96);
+  static const arcane = Color(0xFF5A3FB0);
+  static const glow = Color(0xFFFFF8E1);
   static const sky = Color(0xFF8FB7CF);
   static const ember = Color(0xFFE2572B);
   static const stones = [

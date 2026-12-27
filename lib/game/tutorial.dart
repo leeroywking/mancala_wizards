@@ -50,7 +50,7 @@ const lessons = <Lesson>[
     [0],
     [
       'Captured! 7 stones went to your store and struck for 7. A red ring '
-          'marks a capture, a bright double ring an extra turn.',
+          'marks a capture, a violet double ring an extra turn.',
     ],
   ),
   Lesson(

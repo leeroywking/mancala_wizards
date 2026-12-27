@@ -652,43 +652,52 @@ class BoardComponent extends PositionComponent with TapCallbacks {
 
   final _ring = Paint()..style = PaintingStyle.stroke;
 
-  /// The glow on a pit you may play. [hint] 0: a plain gold ring. 1: earns an
-  /// extra turn, a bright double ring with stars circling. 2: captures, a red
-  /// ring. -1: a spell target, teal.
+  /// The glow on a pit you may play. The board is honey-coloured, so every
+  /// ring sits on a dark underlay and none of them is gold. [hint] 0: a thin
+  /// pale ring. 1: earns an extra turn, a violet double ring with stars
+  /// circling. 2: captures, a red ring. -1: a spell target, teal.
   void _enchant(Canvas canvas, Offset pc, int i, int hint, double pulse) {
     final col = hint < 0
         ? Pal.teal
         : hint == 2
             ? Pal.blood
-            : Pal.gold;
+            : hint == 1
+                ? Pal.arcane
+                : Pal.glow;
     final strong = hint > 0;
     final inner = blob(pc, _pitR + 3, _pitR + 2, i + 60, wobble: 0.04);
-    // A soft halo of wash under a crisper ring.
+    // A dark edge so the ring reads on any wood grain, then the colour.
     canvas.drawPath(
         inner,
         _ring
-          ..strokeWidth = strong ? 11 : 8
-          ..color = lighten(col, 0.3).withValues(alpha: 0.14 + 0.12 * pulse));
+          ..strokeWidth = strong ? 9 : 5.5
+          ..color = Pal.ink.withValues(alpha: strong ? 0.3 : 0.22));
     canvas.drawPath(
         inner,
         _ring
-          ..strokeWidth = strong ? 4.5 : 3
-          ..color = col.withValues(alpha: (strong ? 0.7 : 0.4) + 0.3 * pulse));
+          ..strokeWidth = strong ? 5.5 : 2.6
+          ..color = col.withValues(alpha: (strong ? 0.8 : 0.7) + 0.2 * pulse));
     if (hint == 1) {
+      final outer = blob(pc, _pitR + 10, _pitR + 9, i + 61, wobble: 0.04);
       canvas.drawPath(
-          blob(pc, _pitR + 9, _pitR + 8, i + 61, wobble: 0.04),
+          outer,
           _ring
-            ..strokeWidth = 2.5
-            ..color = Pal.gold.withValues(alpha: 0.5 + 0.4 * pulse));
+            ..strokeWidth = 5
+            ..color = Pal.ink.withValues(alpha: 0.2));
+      canvas.drawPath(
+          outer,
+          _ring
+            ..strokeWidth = 2.6
+            ..color = Pal.glow.withValues(alpha: 0.65 + 0.35 * pulse));
     }
     // Little lights circling the rim: stars for an extra turn, motes else.
     final n = strong ? 3 : 2;
-    final rr = _pitR + (hint == 1 ? 9 : 3);
+    final rr = _pitR + (hint == 1 ? 10 : 3);
     for (var k = 0; k < n; k++) {
       final a = _time * (strong ? 0.9 : 0.6) + i * 1.7 + k * 2 * pi / n;
       final tw = 0.6 + 0.4 * sin(_time * 2.3 + k * 2.1 + i);
       fx.star(canvas, pc.dx + cos(a) * rr, pc.dy + sin(a) * rr * 0.97,
-          hint == 1 ? 5.5 : 3.6, col, tw,
+          hint == 1 ? 5.5 : 3.6, hint == 1 ? Pal.glow : col, tw,
           turn: a);
     }
   }

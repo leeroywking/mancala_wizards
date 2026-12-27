@@ -25,7 +25,7 @@ When your turn passes, the tally strikes your rival for chips × mult.
 
 When either row runs dry, both wizards sweep the stones left on their own row into their store, and those strike too. Then the board is set afresh and the storm adds +1 mult to both wizards.
 
-A bright double ring marks a pit that earns an extra turn. A red ring marks a capture.
+A violet double ring marks a pit that earns an extra turn. A red ring marks a capture.
 
 A run is three acts of three duels; the third is a boss who bends a rule. A coin toss decides who moves first, and each board is laid out a little differently.
 
