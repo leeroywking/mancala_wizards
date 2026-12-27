@@ -42,6 +42,8 @@ class Art {
     'biome_wood.jpg',
     'biome_mire.jpg',
     'biome_peak.jpg',
+    'intro_plain.jpg',
+    'intro_wizard.jpg',
     'stone_star.png',
     'stone_gold.png',
     'boon_vigor.png',

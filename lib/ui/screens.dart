@@ -14,6 +14,8 @@ import 'watercolor.dart';
 import 'widgets.dart';
 
 const _rules = '''
+You are an apprentice carrying a letter for the Archmage. Every wizard on the road knows the way to the tower, and not one will tell you until you have played them at mancala.
+
 Tap one of your pits (the bottom row) to sow its stones one at a time, counter-clockwise.
 
 Every stone that lands in your store, on the right, adds chips to this turn's tally. A plain stone is 1 chip, an ember is 3. A star stone adds +1 mult for the turn. A gold stone pays you 1 gold.
@@ -61,7 +63,8 @@ class TitleScreen extends StatelessWidget {
                   Text('Mancala Wizards',
                       style: ink(52, height: 1, title: true)),
                   const SizedBox(height: 6),
-                  Text('Sow stones. Bend the rules. Topple the Archmage.',
+                  Text(
+                      'A letter for the Archmage. Nobody will point the way without a game.',
                       style: ink(18, italic: true)),
                   const SizedBox(height: 22),
                   if (c.hasSave) ...[
@@ -439,6 +442,14 @@ class _DuelScreenState extends State<DuelScreen> {
                       const SizedBox(height: 12),
                       InkButton('Begin a run', onTap: c.newRun),
                     ] else ...[
+                      Text(
+                          c.run.rivalIndex % duelsPerAct == duelsPerAct - 1
+                              ? '${rival.name} tips their hat and shows you '
+                                  'the road out of ${biomeNames[c.run.act]}.'
+                              : '${rival.name} tips their hat and points '
+                                  'the way.',
+                          textAlign: TextAlign.center,
+                          style: ink(15, italic: true)),
                       Text('You earn ${c.lastReward} gold.', style: ink(18)),
                       const SizedBox(height: 12),
                       InkButton(
@@ -756,11 +767,11 @@ class EndScreen extends StatelessWidget {
               WizardPortrait(won ? Pal.teal : Pal.rivalRobes[rival.hue],
                   won ? 2 : rival.hue + 5,
                   size: 64),
-              Text(won ? 'The tower is yours' : 'Outplayed',
+              Text(won ? 'Letter delivered' : 'Outplayed',
                   style: ink(44, height: 1.1, title: true)),
               Text(
                   won
-                      ? 'All $runLength rivals have yielded: the '
+                      ? 'The Archmage reads it twice and puts the kettle on. The '
                           '${difficulties[c.run.difficulty].name} journey is '
                           'done.'
                       : '${rival.name} stopped you in '
@@ -876,6 +887,15 @@ class IntroScreen extends StatelessWidget {
                                       italic: true,
                                       color: biomeLooks[run.act].ink)),
                             const SizedBox(height: 4),
+                            Text(
+                                run.lastRival
+                                    ? '“A letter? For me? Then one game first.”'
+                                    : rival.boss
+                                        ? '“The road on? Beat me and I will '
+                                            'show you.”'
+                                        : '“Directions? Gladly. After a '
+                                            'game.”',
+                                style: ink(15, italic: true)),
                             if (rival.twists.isEmpty)
                               Text('No special tricks.',
                                   style: ink(16, italic: true)),

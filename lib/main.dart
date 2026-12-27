@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'game/feel.dart';
 import 'game/run_controller.dart';
 import 'ui/art.dart';
+import 'ui/opening.dart';
 import 'ui/screens.dart';
 import 'ui/watercolor.dart';
 import 'ui/widgets.dart';
@@ -26,12 +27,24 @@ Future<void> main() async {
       prefs.setBool('haptics', haptics);
     }
     ..backend = (DeviceFeel()..warmUp());
-  runApp(MancalaWizardsApp(RunController(store: PrefsStore(prefs))));
+  runApp(MancalaWizardsApp(RunController(store: PrefsStore(prefs)),
+      opening: true));
 }
 
-class MancalaWizardsApp extends StatelessWidget {
-  const MancalaWizardsApp(this.controller, {super.key});
+class MancalaWizardsApp extends StatefulWidget {
+  const MancalaWizardsApp(this.controller, {super.key, this.opening = false});
   final RunController controller;
+
+  /// Whether to play the short opening before the title screen.
+  final bool opening;
+
+  @override
+  State<MancalaWizardsApp> createState() => _MancalaWizardsAppState();
+}
+
+class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
+  late bool _opening = widget.opening;
+  RunController get controller => widget.controller;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -43,20 +56,22 @@ class MancalaWizardsApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: Pal.gold),
         ),
         home: Scaffold(
-          body: ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => switch (controller.phase) {
-              Phase.title => TitleScreen(controller),
-              Phase.pick => PickScreen(controller),
-              Phase.intro => IntroScreen(controller),
-              Phase.boon => BoonScreen(controller),
-              Phase.duel ||
-              Phase.won =>
-                DuelScreen(controller, key: ValueKey(controller.duel)),
-              Phase.shop => ShopScreen(controller),
-              Phase.victory || Phase.defeat => EndScreen(controller),
-            },
-          ),
+          body: _opening
+              ? Opening(onDone: () => setState(() => _opening = false))
+              : ListenableBuilder(
+                  listenable: controller,
+                  builder: (context, _) => switch (controller.phase) {
+                    Phase.title => TitleScreen(controller),
+                    Phase.pick => PickScreen(controller),
+                    Phase.intro => IntroScreen(controller),
+                    Phase.boon => BoonScreen(controller),
+                    Phase.duel ||
+                    Phase.won =>
+                      DuelScreen(controller, key: ValueKey(controller.duel)),
+                    Phase.shop => ShopScreen(controller),
+                    Phase.victory || Phase.defeat => EndScreen(controller),
+                  },
+                ),
         ),
       );
 }

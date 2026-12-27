@@ -9,9 +9,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
+import 'package:mancala_wizards/game/feel.dart';
 import 'package:mancala_wizards/main.dart';
 import 'package:mancala_wizards/ui/art.dart';
 import 'package:mancala_wizards/ui/journey.dart';
+import 'package:mancala_wizards/ui/opening.dart';
 
 void main() {
   setUpAll(() async {
@@ -70,6 +72,48 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets('the opening plays, can be skipped, and lands on the title',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(Art.load);
+    final rec = _Rec();
+    feel.backend = rec;
+    addTearDown(() => feel.backend = null);
+    final key = GlobalKey();
+    Widget app() => RepaintBoundary(
+        key: key,
+        child: MancalaWizardsApp(RunController(rng: Random(1)),
+            key: UniqueKey(), opening: true));
+
+    // Left alone, it runs its length and then shows the title.
+    await tester.pumpWidget(app());
+    expect(find.byType(Opening), findsOneWidget);
+    expect(find.text('Begin a run'), findsNothing);
+    var n = 0;
+    for (final ms in [1200, 1700, 1400, 1700]) {
+      await tester.pump(Duration(milliseconds: ms));
+      await shot(tester, key, 'opening_${n++}');
+    }
+    expect(find.byType(Opening), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump();
+    expect(find.byType(Opening), findsNothing);
+    expect(find.text('Begin a run'), findsOneWidget);
+    expect(rec.played, containsAll(['tap', 'spell', 'extra']));
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(Opening.length.inSeconds, inInclusiveRange(3, 10));
+
+    // A tap skips straight to the title.
+    await tester.pumpWidget(app());
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('opening')));
+    await tester.pump();
+    expect(find.text('Begin a run'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('small screen: tier switch on the title, defeat with a feather',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 720); // 640 x 360 dp
@@ -115,6 +159,14 @@ void main() {
       expect(r.top, greaterThanOrEqualTo(0));
     }
   });
+}
+
+class _Rec implements FeelBackend {
+  final played = <String>[];
+  @override
+  void play(String name, double volume) => played.add(name);
+  @override
+  void buzz(int strength) {}
 }
 
 final _outDir = Platform.environment['SHOT_DIR'];
