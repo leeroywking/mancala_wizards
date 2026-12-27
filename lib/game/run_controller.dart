@@ -107,7 +107,7 @@ class RunController extends ChangeNotifier {
     await _show(action());
     while (d.winner == null && d.current == 1) {
       await _wait(500);
-      await _show(d.play(chooseMove(d, run.rival.cunning, _rng)));
+      await _show(d.play(chooseMove(d, run.rival.level, _rng)));
     }
     _afterAction();
   }

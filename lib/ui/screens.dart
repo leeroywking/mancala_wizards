@@ -399,7 +399,7 @@ class ShopScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final run = c.run;
     final shop = run.shop!;
-    final next = rivals[run.rivalIndex + 1];
+    final next = run.rivalAt(run.rivalIndex + 1);
     return Paper(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),

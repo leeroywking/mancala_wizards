@@ -240,7 +240,7 @@ void main() {
               rng: rng);
           var guard = 0;
           while (d.winner == null) {
-            d.play(chooseMove(d, d.current == 0 ? 2 : rivals[ri].cunning, rng));
+            d.play(chooseMove(d, d.current == 0 ? 2 : rivals[ri].level, rng));
             expect(++guard < 2000, isTrue);
           }
           turns += guard;

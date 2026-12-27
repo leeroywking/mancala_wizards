@@ -90,18 +90,36 @@ class Rival {
   final int hp;
   final int mult;
 
-  /// 0 = careless, 1 = greedy, 2 = greedy and wary of your reply.
-  final int cunning;
+  /// Skill, as an index into `aiLevels` (0 = Fumbler .. 5 = Master).
+  final int level;
   final int hue;
   final Twist twist;
-  const Rival(this.name, this.title, this.hp, this.mult, this.cunning, this.hue,
+  const Rival(this.name, this.title, this.hp, this.mult, this.level, this.hue,
       [this.twist = Twist.none]);
+
+  Rival tuned(int level, double hpScale) => Rival(
+      name, title, (hp * hpScale / 5).round() * 5, mult, level, hue, twist);
 }
 
 const rivals = <Rival>[
-  Rival('Brindle', 'the Apprentice', 60, 1, 0, 0),
-  Rival('Morwen', 'the Hedge-witch', 130, 1, 1, 1, Twist.brambles),
-  Rival('Quillon', 'the Archmage', 210, 1, 2, 2, Twist.tempest),
+  Rival('Brindle', 'the Apprentice', 60, 1, 1, 0),
+  Rival('Morwen', 'the Hedge-witch', 130, 1, 2, 1, Twist.brambles),
+  Rival('Quillon', 'the Archmage', 210, 1, 3, 2, Twist.tempest),
+];
+
+/// How hard a run is: the skill of each rival in turn and their health.
+class Difficulty {
+  final String name;
+  final String blurb;
+  final List<int> levels;
+  final double hpScale;
+  const Difficulty(this.name, this.blurb, this.levels, this.hpScale);
+}
+
+const difficulties = <Difficulty>[
+  Difficulty('Apprentice', 'Rivals make plenty of mistakes.', [0, 1, 2], 1.0),
+  Difficulty('Adept', 'Rivals play a sound game.', [1, 2, 3], 1.0),
+  Difficulty('Archmage', 'Rivals plan ahead and punish slips.', [2, 4, 5], 1.0),
 ];
 
 const playerMaxHp = 80;

@@ -25,9 +25,15 @@ class RunState {
   final List<RuneId?> runes = List.filled(6, null);
   Shop? shop;
 
-  RunState([Random? rng]) : rng = rng ?? Random();
+  /// Index into `difficulties`.
+  final int difficulty;
 
-  Rival get rival => rivals[rivalIndex];
+  RunState([Random? rng, this.difficulty = 1]) : rng = rng ?? Random();
+
+  Rival rivalAt(int i) => rivals[i].tuned(
+      difficulties[difficulty].levels[i], difficulties[difficulty].hpScale);
+
+  Rival get rival => rivalAt(rivalIndex);
   bool get lastRival => rivalIndex == rivals.length - 1;
 
   /// Three familiars to choose a free starting companion from.
