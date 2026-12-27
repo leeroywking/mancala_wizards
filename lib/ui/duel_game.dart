@@ -13,6 +13,7 @@ import '../core/duel.dart';
 import '../game/run_controller.dart';
 import 'art.dart';
 import '../game/feel.dart';
+import 'fx/deal_fx.dart';
 import 'fx/duel_signals.dart';
 import 'fx/juice.dart';
 import 'fx/spell_fx.dart';
@@ -140,8 +141,9 @@ class DuelGame extends FlameGame {
           fx.bloom(home, Pal.gold, r * 1.3, delay: 0.7);
         }
       case EvType.refill:
-        // Fresh stones bloom into every pit, and the storm swells.
-        for (var side = 0; side < 2; side++) {
+        // The storm swells. When the deal is not shown (no time passes),
+        // fresh stones simply bloom into every pit.
+        for (var side = 0; side < 2 && !flying; side++) {
           for (var i = 0; i < Board.pitsPerSide; i++) {
             final at = board.centreOf(Spot(side, i));
             final col = side == 0 ? i : Board.pitsPerSide - 1 - i;
@@ -334,6 +336,8 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   bool animate(DuelEvent e) {
     final prev = _synced;
     _synced = e.snap;
+    // Play has moved on: whatever was still being dealt is where it belongs.
+    if (e.type != EvType.turn && e.type != EvType.refill) deal.stop();
     if (c.speed <= 0 || prev == null) {
       motion.clear();
       return false;
@@ -401,26 +405,10 @@ class BoardComponent extends PositionComponent with TapCallbacks {
           }
         }
       case EvType.refill:
-        // The stores pour the stones back out across the fresh board.
+        // The stores pour everything back out to be shuffled and dealt
+        // afresh, inside the time the event is shown for.
         motion.clear();
-        for (var side = 0; side < 2; side++) {
-          final home = centreOf(Spot.store(side));
-          for (var i = 0; i < Board.pitsPerSide; i++) {
-            final pit = Spot(side, i);
-            final list = now.at(pit);
-            for (var q = 0; q < list.length; q++) {
-              _fly(
-                  list[q],
-                  home + Offset(0, (q - list.length / 2) * _stoneR * 1.5),
-                  pit,
-                  q,
-                  list.length,
-                  delay: (Board.pitsPerSide - 1 - i) * 0.07 + q * 0.05,
-                  life: 0.5,
-                  ghost: true);
-            }
-          }
-        }
+        _startDeal(e.snap, 0.86);
       case EvType.spell:
         final s = e.spot;
         if (s == null) break;
@@ -490,6 +478,14 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
     this.size = size;
+    if (size.x != _sizedW || size.y != _sizedH) {
+      // Anything mid-deal was aimed at the old layout: let the board show
+      // it. (This is also called when nothing has changed.)
+      _sizedW = size.x;
+      _sizedH = size.y;
+      deal.stop();
+      toss.stop();
+    }
     _body = Rect.fromLTWH(6, 4, size.x - 12, size.y - 8);
     _storeW = _body.width * 0.125;
     _colW = (_body.width - 2 * _storeW) / Board.pitsPerSide;
@@ -545,21 +541,153 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   String? _caption;
   Color _captionColor = Pal.ink;
   double _captionAge = 0, _captionSize = 26;
-  static const _captionLife = 1.05;
+  double _captionLife = 1.05;
+  bool _captionLow = false;
   final _swash = blob(Offset.zero, 1, 1, 77, wobble: 0.07, points: 14);
 
   /// The caption on the board right now, if any.
   String? get captionText => _caption;
 
   /// Paint [text] over the middle of the board for a moment, [delay]
-  /// seconds from now.
+  /// seconds from now: above the tally, or below it when [low].
   void caption(String text, Color color,
-      {double delay = 0, bool grand = false}) {
+      {double delay = 0,
+      bool grand = false,
+      bool low = false,
+      double life = 1.05}) {
     _caption = text;
     _captionColor = color;
     _captionAge = -delay;
     _captionSize = grand ? 30 : 25;
+    _captionLow = low;
+    _captionLife = life;
   }
+
+  double _captionY(double size, bool low) =>
+      _body.center.dy + (low ? 1 : -1) * (30 + size * 0.8);
+
+  // ------------------------------------------------------------ the opening
+
+  /// The shuffle and deal of a fresh board, and the coin for first move.
+  final deal = DealFx();
+  final toss = CoinToss();
+  double _sizedW = 0, _sizedH = 0;
+  DuelState? _openDuel;
+  Opening? _openStep;
+  int _dealPits = 0, _dealCols = 0, _dealChimes = 0;
+
+  static final _mine = darken(Pal.teal, 0.4);
+  static final _theirs = darken(Pal.blood, 0.3);
+
+  /// Draw every stone of [snap] out of the stores, stir them over the
+  /// middle and deal them to their pits, in [seconds] at playback pace.
+  void _startDeal(Snapshot snap, double seconds) {
+    final life = seconds / _pace;
+    final rx = _body.width * 0.17, ry = _body.height * 0.2;
+    deal.start(life, _body.center, rx, ry, _stoneR);
+    _dealPits = _dealCols = _dealChimes = 0;
+    for (var side = 0; side < 2; side++) {
+      final home = centreOf(Spot.store(side));
+      for (var i = 0; i < Board.pitsPerSide; i++) {
+        final pit = Spot(side, i);
+        final list = snap.board.at(pit);
+        final n = list.length;
+        for (var q = 0; q < n; q++) {
+          deal.add(
+              list[q],
+              pit,
+              _seedOf(pit, q, n),
+              home + Offset(0, (q - n / 2) * _stoneR * 1.5),
+              slotOf(pit, q, n),
+              side == 0 ? i : Board.pitsPerSide - 1 - i,
+              Board.pitsPerSide);
+        }
+      }
+    }
+    fx.stir(_body.center, rx, ry, life * 0.8);
+  }
+
+  void _dealLanded(Offset at, Spot spot, Stone stone) {
+    final pit = centreOf(spot);
+    if (stone.kind != StoneKind.plain) {
+      // A special stone gets its own sparkle, so it is noticed.
+      final col = switch (stone.kind) {
+        StoneKind.ember => Pal.ember,
+        StoneKind.star => Pal.sky,
+        _ => Pal.gold,
+      };
+      fx.ripple(pit, col, _pitR * 1.3, life: 0.7);
+      fx.stars(at, lighten(col, 0.2), 3, spread: _pitR * 0.7, size: 6.5);
+      if (c.speed > 0 && _dealChimes++ < 4) feel.play('store', volume: 0.7);
+      return;
+    }
+    final bit = 1 << StoneMotion.indexOf(spot);
+    if (_dealPits & bit == 0) {
+      _dealPits |= bit;
+      fx.bloom(pit, Pal.sky, _pitR * 1.1, life: 0.5);
+    }
+    // One rising note for each column the wave reaches.
+    final col = spot.side == 0 ? spot.pit : Board.pitsPerSide - 1 - spot.pit;
+    if (_dealCols & (1 << col) == 0) {
+      _dealCols |= 1 << col;
+      if (c.speed > 0) feel.play('note$col', volume: 0.55);
+    }
+  }
+
+  /// Start whichever part of the opening the controller has reached.
+  void _syncOpening() {
+    final d = c.duel, step = c.opening;
+    if (identical(d, _openDuel) && step == _openStep) return;
+    if (!identical(d, _openDuel)) {
+      deal.stop();
+      toss.stop();
+    }
+    _openDuel = d;
+    _openStep = step;
+    final v = c.view;
+    if (d == null || v == null || step == null || c.speed <= 0) return;
+    if (step == Opening.deal) {
+      motion.clear();
+      _startDeal(v, 1.15);
+      feel.play('refill', volume: 0.8);
+      return;
+    }
+    final name = c.rival.name;
+    if (c.rivalAlwaysFirst) {
+      // No coin for a rival who is always first: they are simply announced.
+      caption('$name is quick: first move!', _theirs, life: 0.95 / _pace);
+      fx.stars(Offset(_body.center.dx, _captionY(25, false)), Pal.gold, 6,
+          spread: _pitR * 2.2, size: 7);
+      feel.play('extra', volume: 0.7);
+      return;
+    }
+    final mine = d.current == 0;
+    final text = mine ? 'You move first!' : '$name moves first!';
+    final color = mine ? _mine : _theirs;
+    final life = 1.45 / _pace;
+    final r = _pitR * 0.42;
+    // The coin comes down just left of where the words will be.
+    final half = _painter(text, 25, true, color).width / 2 + 20;
+    final to = Offset(_body.center.dx - half - r - 10, _captionY(25, mine));
+    toss.start(life, _body.center, to, r);
+    caption(text, color,
+        // Gone by the time the first move may be made.
+        delay: life * CoinToss.airTime,
+        low: mine,
+        life: 0.85 / _pace);
+    feel.play('note7', volume: 0.6);
+  }
+
+  void _coinLanded(Offset at) {
+    final mine = c.duel?.current == 0;
+    fx.ripple(at, mine ? Pal.teal : Pal.blood, _pitR * 1.1, life: 0.7);
+    fx.stars(at, Pal.gold, 5, spread: _pitR * 0.9, size: 6.5);
+    if (c.speed > 0) feel.play('coin');
+  }
+
+  Canvas? _twinkleOn;
+  void _twinkle(double x, double y, double r, double a) =>
+      fx.star(_twinkleOn!, x, y, r, Pal.gold, a, turn: _time * 2);
 
   String? _strikeHead; // "7 × 3 =" while the total counts up
   int _strikeAmount = 0;
@@ -588,6 +716,9 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       motion.clear();
       _synced = c.view;
     }
+    _syncOpening();
+    deal.update(dt, _dealLanded);
+    toss.update(dt, _coinLanded);
     motion.update(dt, _pace, flash);
     for (var i = 0; i < 14; i++) {
       if (_pops[i] > 0) _pops[i] = max(0, _pops[i] - dt);
@@ -725,12 +856,17 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     for (var side = 0; side < 2; side++) {
       _stones(canvas, Spot.store(side), b.stores[side]);
       for (var i = 0; i < Board.pitsPerSide; i++) {
-        _stones(canvas, Spot(side, i), b.pits[side][i]);
+        // While a board is being dealt, the deal draws the pits' stones.
+        if (!deal.active) _stones(canvas, Spot(side, i), b.pits[side][i]);
       }
     }
     fx.paintMotes(canvas);
     fx.paintOver(canvas);
     motion.paint(canvas);
+    if (deal.active) {
+      _twinkleOn = canvas;
+      deal.paint(canvas, _time, _twinkle);
+    }
 
     // Numbers and runes go on last so no spell can hide them.
     for (var side = 0; side < 2; side++) {
@@ -743,8 +879,11 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       for (var i = 0; i < Board.pitsPerSide; i++) {
         final pc = centreOf(Spot(side, i));
         final ly = side == 0 ? pc.dy + _pitR + 9 : pc.dy - _pitR - 9;
-        _label(canvas, '${b.pits[side][i].length}', Offset(pc.dx, ly), 14,
-            scale: _pop(Spot(side, i), b.pits[side][i].length));
+        // During a deal the count is of the stones that have arrived.
+        final count =
+            deal.active ? deal.landedAt(Spot(side, i)) : b.pits[side][i].length;
+        _label(canvas, '$count', Offset(pc.dx, ly), 14,
+            scale: _pop(Spot(side, i), count));
         final rune = side == 0 ? c.duel?.runes[i] : null;
         if (rune != null) {
           final rc = pc + Offset(_pitR * 0.8, _pitR * 0.75);
@@ -798,7 +937,8 @@ class BoardComponent extends PositionComponent with TapCallbacks {
         _rollTp!.paint(canvas, Offset(-w / 2, -_rollTp!.height / 2));
       }
       canvas.restore();
-    } else {
+    } else if (c.opening == null) {
+      // (Not during the opening: its colour would give the toss away.)
       // The tally swells and warms as the mult climbs.
       // Warmth is for mult earned this turn, not what the side starts with.
       final d = c.duel;
@@ -815,6 +955,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
               (1 + (0.2 + 0.15 * heat) * _bump(_popTime - _tallyT, _popTime)));
     }
     _paintCaption(canvas);
+    toss.paint(canvas);
     canvas.restore();
   }
 
@@ -835,8 +976,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     final tp = _painter(text, _captionSize, true, _captionColor);
     final w = tp.width / 2 + 20, h = tp.height / 2 + 2;
     canvas.save();
-    canvas.translate(
-        _body.center.dx, _body.center.dy - 30 - _captionSize * 0.8);
+    canvas.translate(_body.center.dx, _captionY(_captionSize, _captionLow));
     canvas.rotate(-0.035);
     canvas.scale(k);
     // A torn scrap of paper: a tinted edge, then the paper itself.

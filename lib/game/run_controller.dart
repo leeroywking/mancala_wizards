@@ -13,6 +13,10 @@ import 'tutorial.dart';
 
 enum Phase { title, pick, intro, duel, won, boon, shop, victory, defeat }
 
+/// The opening of a duel, before anyone may move: the stones are shuffled
+/// and dealt, then a coin is tossed for who moves first.
+enum Opening { deal, toss }
+
 /// Where the run in progress is kept between sessions.
 abstract class SaveStore {
   String? read();
@@ -77,6 +81,21 @@ class RunController extends ChangeNotifier {
   String banner = '';
   int bannerSide = 0;
   int lastReward = 0;
+
+  /// The part of the duel's opening now being shown, if any. The board
+  /// watches this and plays the matching animation; nobody can move until
+  /// it is null again.
+  Opening? opening;
+
+  /// How long each part of the opening is given, in ms at speed 1. A rival
+  /// who is always first gets a short announcement instead of a toss.
+  static const dealMs = 1250, tossMs = 1500, quickMs = 1000;
+
+  /// Whether the rival moves first by a rule rather than by the coin.
+  bool get rivalAlwaysFirst {
+    final d = duel;
+    return d != null && (d.rules.rivalFirst || d.twist(Twist.quick));
+  }
 
   /// Called for each event as it is shown (floating numbers, sparks).
   void Function(DuelEvent e)? onEvent;
@@ -281,6 +300,7 @@ class RunController extends ChangeNotifier {
     view = duel!.snap();
     targeting = null;
     busy = false;
+    opening = null;
     phase = Phase.duel;
     notifyListeners();
   }
@@ -302,15 +322,55 @@ class RunController extends ChangeNotifier {
     view = d.snap();
     targeting = null;
     busy = false;
+    opening = null;
     bannerSide = 0;
     phase = Phase.duel;
+    // The opening shows where the luck came from, so it is only played
+    // when there was some: a fixed board with a fixed first mover (as the
+    // tests use) starts at once. So does everything at speed 0.
+    final dealt = d.rules.scatter > 0 || d.rules.wild > 0;
+    if (speed > 0 && (dealt || d.rules.coinFlip)) {
+      busy = true;
+      banner = '';
+      _open(d, dealt, d.rules.coinFlip);
+    } else {
+      _firstMove(d);
+    }
+    notifyListeners();
+  }
+
+  /// Say who moves first and, if it is the rival, let them.
+  void _firstMove(DuelState d) {
     if (d.current == 1) {
       banner = '${rival.name} moves first.';
       bannerSide = 1;
       _act(() => const []);
     } else {
       banner = 'You move first. Tap one of your pits.';
+      bannerSide = 0;
     }
+  }
+
+  /// Play the opening, then hand over to whoever moves first. [busy] is
+  /// set throughout, so taps and spells are ignored.
+  Future<void> _open(DuelState d, bool dealt, bool tossed) async {
+    if (dealt) {
+      opening = Opening.deal;
+      banner = 'The stones are shuffled and dealt…';
+      await _wait(dealMs);
+      if (!_live(d)) return;
+    }
+    if (tossed) {
+      opening = Opening.toss;
+      banner = rivalAlwaysFirst ? '${rival.name} is always first.' : '';
+      bannerSide = 1;
+      notifyListeners();
+      await _wait(rivalAlwaysFirst ? quickMs : tossMs);
+      if (!_live(d)) return;
+    }
+    opening = null;
+    busy = false;
+    _firstMove(d);
     notifyListeners();
   }
 
@@ -510,6 +570,7 @@ class RunController extends ChangeNotifier {
     duel = null;
     view = null;
     busy = false;
+    opening = null;
     targeting = null;
     phase = Phase.title;
     notifyListeners();

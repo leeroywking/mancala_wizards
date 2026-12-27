@@ -28,6 +28,7 @@ class Seen {
 }
 
 void main() {
+  openingTests();
   test('tiers follow damage and the share of the health bar', () {
     expect(Haul(3).tier, HaulTier.plain);
     expect(Haul(9).tier, HaulTier.fine);
@@ -224,5 +225,246 @@ void main() {
     expect(d.hp[1], 0);
     expect(last.caption, StrikeTier.finale.caption);
     expect(last.particles, greaterThan(small.particles + 10));
+  });
+}
+
+/// The app on a screen of [size] dp, at a duel's opening, with the real
+/// rules: boards are shuffled and a coin is tossed.
+Future<(RunController, GlobalKey)> openDuel(WidgetTester tester, int seed,
+    {Size size = const Size(820, 380), Rules rules = standardRules}) async {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  for (final f in {
+    'IMFeENrm28P': 'Fell',
+    'IMFeENit28P': 'Fell',
+    'PatrickHand-Regular': 'Hand'
+  }.entries) {
+    final data = File('assets/fonts/${f.key}.ttf').readAsBytesSync();
+    await (FontLoader(f.value)
+          ..addFont(Future.value(ByteData.view(data.buffer))))
+        .load();
+  }
+  await tester.runAsync(Art.load);
+  final c = RunController(rng: Random(seed), speed: 1, rules: rules);
+  final key = GlobalKey();
+  await tester
+      .pumpWidget(RepaintBoundary(key: key, child: MancalaWizardsApp(c)));
+  c.newRun();
+  c.pickFamiliar(c.picks.first);
+  c.beginDuel();
+  await tester.pump();
+  return (c, key);
+}
+
+/// A seed whose first duel the coin gives to [side].
+int seedFor(int side) {
+  for (var seed = 0;; seed++) {
+    final c = RunController(rng: Random(seed), speed: 0);
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    final quick = c.rival.twists.contains(Twist.quick);
+    if (!quick && c.run.startDuel().current == side) return seed;
+  }
+}
+
+DuelGame gameOf(WidgetTester tester) => tester
+    .widget<GameWidget<DuelGame>>(find.byType(GameWidget<DuelGame>))
+    .game!;
+
+Future<void> frame(WidgetTester tester, GlobalKey key, String name) async {
+  if (outDir == null) return;
+  await tester.runAsync(() async {
+    final rb = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final img = await rb.toImage(pixelRatio: 2);
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    File('$outDir/open_$name.png')
+        .writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+}
+
+int stonesIn(Board b) =>
+    [for (final row in b.pits) ...row].fold(0, (a, p) => a + p.length);
+
+void openingTests() {
+  testWidgets('the opening deals the board, tosses the coin, then lets go',
+      (tester) async {
+    final (c, key) = await openDuel(tester, seedFor(0));
+    final first = c.view;
+    final board = gameOf(tester).board;
+    expect(c.opening, Opening.deal);
+    expect(c.playerCanAct, isFalse);
+    var sawDeal = false, sawToss = false, sawCaption = false;
+    for (var ms = 50; ms <= 2700; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      sawDeal |= board.deal.active;
+      sawToss |= board.toss.active;
+      sawCaption |= board.captionText == 'You move first!';
+      // Taps and spells during the opening do nothing at all.
+      c.tapPit(0, ms ~/ 50 % 6);
+      c.selectSpell(0);
+      expect(c.view, same(first));
+      expect(c.targeting, isNull);
+      if (ms < 1300) {
+        // Every pit shows only what has arrived; it ends on the snapshot.
+        for (var i = 0; i < 6; i++) {
+          expect(board.deal.landedAt(Spot(0, i)),
+              lessThanOrEqualTo(first!.board.pits[0][i].length));
+        }
+      }
+      if ([50, 150, 400, 700, 950, 1150, 1500, 1800, 2100, 2650].contains(ms)) {
+        await frame(tester, key, 'you_$ms');
+      }
+    }
+    expect(sawDeal && sawToss && sawCaption, isTrue);
+    await tester.pump(const Duration(milliseconds: 100));
+    await frame(tester, key, 'you_2800');
+    expect(c.opening, isNull);
+    expect(board.captionText, isNull);
+    expect(board.deal.active, isFalse);
+    expect(board.toss.active, isFalse);
+    expect(c.playerCanAct, isTrue);
+    expect(stonesIn(c.view!.board), stonesIn(first!.board));
+    // Now a tap does sow.
+    c.tapPit(0, c.duel!.legalMoves().first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(c.view, isNot(same(first)));
+    c.toTitle();
+    await tester.pump(const Duration(seconds: 8));
+    expect(board.fx.liveCount, 0);
+  });
+
+  testWidgets('a rival who moves first waits for the opening', (tester) async {
+    final (c, key) =
+        await openDuel(tester, seedFor(1), size: const Size(640, 360));
+    final first = c.view;
+    final board = gameOf(tester).board;
+    expect(c.duel!.current, 1);
+    var caption = false;
+    for (var ms = 50; ms <= 2700; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(c.view, same(first), reason: 'moved at $ms ms');
+      caption |= board.captionText == '${c.rival.name} moves first!';
+      if ([400, 950, 1800, 2100].contains(ms)) {
+        await frame(tester, key, 'rival_$ms');
+      }
+    }
+    expect(caption, isTrue);
+    // Then they move.
+    await tester.pump(const Duration(seconds: 2));
+    expect(c.view, isNot(same(first)));
+    c.toTitle();
+    await tester.pump(const Duration(seconds: 8));
+  });
+
+  testWidgets('a rival who is always first is announced without a coin',
+      (tester) async {
+    final (c, key) = await openDuel(tester, 3,
+        size: const Size(640, 360),
+        rules: const Rules(
+            coinFlip: true, scatter: 10, wild: 2, rivalFirst: true));
+    final board = gameOf(tester).board;
+    var toss = false;
+    String? caption;
+    for (var ms = 50; ms <= 2300; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      toss |= board.toss.active;
+      caption ??= board.captionText;
+      if (ms == 1700) await frame(tester, key, 'quick_$ms');
+    }
+    expect(toss, isFalse);
+    expect(caption, contains(c.rival.name));
+    expect(c.opening, isNull);
+    c.toTitle();
+    await tester.pump(const Duration(seconds: 8));
+  });
+
+  testWidgets('leaving mid-opening stops it, and a new duel gets its own',
+      (tester) async {
+    final (c, _) = await openDuel(tester, seedFor(1));
+    await tester.pump(const Duration(milliseconds: 400));
+    c.toTitle();
+    await tester.pump();
+    expect(c.opening, isNull);
+    expect(c.busy, isFalse);
+    // Straight into another duel: the first opening's timers are still
+    // pending, and must not unlock this one early or move in it.
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    c.beginDuel();
+    final second = c.view;
+    await tester.pump();
+    for (var ms = 50; ms <= 1200; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(c.opening, Opening.deal, reason: 'at $ms ms');
+      expect(c.busy, isTrue);
+      expect(c.view, same(second));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(c.opening, Opening.toss);
+    expect(c.view, same(second));
+    c.toTitle();
+    await tester.pump(const Duration(seconds: 8));
+    expect(c.phase, Phase.title);
+    expect(c.duel, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a refilled board is dealt again inside its 900 ms',
+      (tester) async {
+    // A fixed board has no opening, so the refill can be shown on its own.
+    final (c, key) = await openDuel(tester, 4, rules: const Rules());
+    expect(c.opening, isNull);
+    await tester.pump(const Duration(milliseconds: 100));
+    final board = gameOf(tester).board;
+    final d = c.duel!;
+    d.board.pits[0][2][0] = const Stone(StoneKind.ember, 0);
+    d.board.pits[1][4][1] = const Stone(StoneKind.star, 0);
+    final e = DuelEvent(EvType.refill, 0, d.snap(), text: 'The storm grows');
+    c.view = e.snap;
+    c.onEvent!(e);
+    expect(board.deal.active, isTrue);
+    for (var ms = 50; ms <= 850; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (ms == 300 || ms == 600) await frame(tester, key, 'refill_$ms');
+    }
+    for (var side = 0; side < 2; side++) {
+      for (var i = 0; i < 6; i++) {
+        expect(board.deal.landedAt(Spot(side, i)),
+            e.snap.board.pits[side][i].length);
+      }
+    }
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(board.deal.active, isFalse);
+    c.toTitle();
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  test('no opening when nothing is random, or when playback is instant',
+      () async {
+    // Instant playback: straight to the first move, as before.
+    final fast = RunController(rng: Random(seedFor(0)), speed: 0);
+    fast.newRun();
+    fast.pickFamiliar(fast.picks.first);
+    fast.beginDuel();
+    expect(fast.opening, isNull);
+    expect(fast.playerCanAct, isTrue);
+    expect(fast.banner, startsWith('You move first'));
+    await fast.tapPit(0, fast.duel!.legalMoves().first);
+    expect(fast.opening, isNull);
+
+    // Nor do the tutorial's lessons and practice duel have one.
+    final taught = RunController(rng: Random(1), speed: 1);
+    taught.startTutorial();
+    expect(taught.opening, isNull);
+    expect(taught.busy, isFalse);
+
+    // A fixed board with a fixed first mover has no luck to show.
+    final fixed = RunController(rng: Random(1), speed: 1, rules: const Rules());
+    fixed.newRun();
+    fixed.pickFamiliar(fixed.picks.first);
+    fixed.beginDuel();
+    expect(fixed.opening, isNull);
+    expect(fixed.playerCanAct, isTrue);
   });
 }
