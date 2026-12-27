@@ -263,7 +263,7 @@ int seedFor(int side) {
     final c = RunController(rng: Random(seed), speed: 0);
     c.newRun();
     c.pickFamiliar(c.picks.first);
-    final quick = c.rivalAlwaysFirst;
+    final quick = c.rival.twists.contains(Twist.quick);
     if (!quick && c.run.startDuel().current == side) return seed;
   }
 }
@@ -295,7 +295,7 @@ void openingTests() {
     expect(c.opening, Opening.deal);
     expect(c.playerCanAct, isFalse);
     var sawDeal = false, sawToss = false, sawCaption = false;
-    for (var ms = 50; ms <= 2500; ms += 50) {
+    for (var ms = 50; ms <= 2700; ms += 50) {
       await tester.pump(const Duration(milliseconds: 50));
       sawDeal |= board.deal.active;
       sawToss |= board.toss.active;
@@ -312,13 +312,15 @@ void openingTests() {
               lessThanOrEqualTo(first!.board.pits[0][i].length));
         }
       }
-      if ([150, 400, 700, 950, 1150, 1550, 1800, 2100].contains(ms)) {
+      if ([50, 150, 400, 700, 950, 1150, 1500, 1800, 2100, 2650].contains(ms)) {
         await frame(tester, key, 'you_$ms');
       }
     }
     expect(sawDeal && sawToss && sawCaption, isTrue);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 100));
+    await frame(tester, key, 'you_2800');
     expect(c.opening, isNull);
+    expect(board.captionText, isNull);
     expect(board.deal.active, isFalse);
     expect(board.toss.active, isFalse);
     expect(c.playerCanAct, isTrue);
@@ -339,7 +341,7 @@ void openingTests() {
     final board = gameOf(tester).board;
     expect(c.duel!.current, 1);
     var caption = false;
-    for (var ms = 50; ms <= 2500; ms += 50) {
+    for (var ms = 50; ms <= 2700; ms += 50) {
       await tester.pump(const Duration(milliseconds: 50));
       expect(c.view, same(first), reason: 'moved at $ms ms');
       caption |= board.captionText == '${c.rival.name} moves first!';
@@ -358,12 +360,13 @@ void openingTests() {
   testWidgets('a rival who is always first is announced without a coin',
       (tester) async {
     final (c, key) = await openDuel(tester, 3,
+        size: const Size(640, 360),
         rules: const Rules(
             coinFlip: true, scatter: 10, wild: 2, rivalFirst: true));
     final board = gameOf(tester).board;
     var toss = false;
     String? caption;
-    for (var ms = 50; ms <= 2200; ms += 50) {
+    for (var ms = 50; ms <= 2300; ms += 50) {
       await tester.pump(const Duration(milliseconds: 50));
       toss |= board.toss.active;
       caption ??= board.captionText;
@@ -391,7 +394,7 @@ void openingTests() {
     c.beginDuel();
     final second = c.view;
     await tester.pump();
-    for (var ms = 50; ms <= 1250; ms += 50) {
+    for (var ms = 50; ms <= 1200; ms += 50) {
       await tester.pump(const Duration(milliseconds: 50));
       expect(c.opening, Opening.deal, reason: 'at $ms ms');
       expect(c.busy, isTrue);
@@ -449,6 +452,12 @@ void openingTests() {
     expect(fast.banner, startsWith('You move first'));
     await fast.tapPit(0, fast.duel!.legalMoves().first);
     expect(fast.opening, isNull);
+
+    // Nor do the tutorial's lessons and practice duel have one.
+    final taught = RunController(rng: Random(1), speed: 1);
+    taught.startTutorial();
+    expect(taught.opening, isNull);
+    expect(taught.busy, isFalse);
 
     // A fixed board with a fixed first mover has no luck to show.
     final fixed = RunController(rng: Random(1), speed: 1, rules: const Rules());

@@ -209,7 +209,7 @@ class CoinToss {
   final _paint = Paint()..isAntiAlias = true;
 
   /// The part of the toss spent in the air.
-  static const airTime = 0.5;
+  static const airTime = 0.43;
 
   bool get active => _active;
 

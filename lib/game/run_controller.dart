@@ -89,11 +89,13 @@ class RunController extends ChangeNotifier {
 
   /// How long each part of the opening is given, in ms at speed 1. A rival
   /// who is always first gets a short announcement instead of a toss.
-  static const dealMs = 1300, tossMs = 1250, quickMs = 900;
+  static const dealMs = 1250, tossMs = 1500, quickMs = 1000;
 
   /// Whether the rival moves first by a rule rather than by the coin.
-  bool get rivalAlwaysFirst =>
-      rules.rivalFirst || rival.twists.contains(Twist.quick);
+  bool get rivalAlwaysFirst {
+    final d = duel;
+    return d != null && (d.rules.rivalFirst || d.twist(Twist.quick));
+  }
 
   /// Called for each event as it is shown (floating numbers, sparks).
   void Function(DuelEvent e)? onEvent;
@@ -326,11 +328,11 @@ class RunController extends ChangeNotifier {
     // The opening shows where the luck came from, so it is only played
     // when there was some: a fixed board with a fixed first mover (as the
     // tests use) starts at once. So does everything at speed 0.
-    final dealt = rules.scatter > 0 || rules.wild > 0;
-    if (speed > 0 && (dealt || rules.coinFlip)) {
+    final dealt = d.rules.scatter > 0 || d.rules.wild > 0;
+    if (speed > 0 && (dealt || d.rules.coinFlip)) {
       busy = true;
       banner = '';
-      _open(d, dealt, rules.coinFlip);
+      _open(d, dealt, d.rules.coinFlip);
     } else {
       _firstMove(d);
     }

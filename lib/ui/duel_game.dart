@@ -655,7 +655,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     final name = c.rival.name;
     if (c.rivalAlwaysFirst) {
       // No coin for a rival who is always first: they are simply announced.
-      caption('$name is quick: first move!', _theirs, life: 1.0 / _pace);
+      caption('$name is quick: first move!', _theirs, life: 0.95 / _pace);
       fx.stars(Offset(_body.center.dx, _captionY(25, false)), Pal.gold, 6,
           spread: _pitR * 2.2, size: 7);
       feel.play('extra', volume: 0.7);
@@ -664,14 +664,17 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     final mine = d.current == 0;
     final text = mine ? 'You move first!' : '$name moves first!';
     final color = mine ? _mine : _theirs;
-    final life = 1.25 / _pace;
+    final life = 1.45 / _pace;
     final r = _pitR * 0.42;
     // The coin comes down just left of where the words will be.
     final half = _painter(text, 25, true, color).width / 2 + 20;
     final to = Offset(_body.center.dx - half - r - 10, _captionY(25, mine));
     toss.start(life, _body.center, to, r);
     caption(text, color,
-        delay: life * CoinToss.airTime, low: mine, life: 1.15 / _pace);
+        // Gone by the time the first move may be made.
+        delay: life * CoinToss.airTime,
+        low: mine,
+        life: 0.85 / _pace);
     feel.play('note7', volume: 0.6);
   }
 
@@ -934,7 +937,8 @@ class BoardComponent extends PositionComponent with TapCallbacks {
         _rollTp!.paint(canvas, Offset(-w / 2, -_rollTp!.height / 2));
       }
       canvas.restore();
-    } else {
+    } else if (c.opening == null) {
+      // (Not during the opening: its colour would give the toss away.)
       // The tally swells and warms as the mult climbs.
       // Warmth is for mult earned this turn, not what the side starts with.
       final d = c.duel;
