@@ -8,6 +8,7 @@ import '../game/run_controller.dart';
 import '../game/tutorial.dart';
 import 'art.dart';
 import 'duel_game.dart';
+import 'fx/duel_widgets.dart';
 import 'watercolor.dart';
 import 'widgets.dart';
 
@@ -212,9 +213,12 @@ class _DuelScreenState extends State<DuelScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                WizardPortrait(
-                                    Pal.rivalRobes[rival.hue], rival.hue + 5,
-                                    size: 58),
+                                PortraitFx(
+                                  side: 1,
+                                  child: WizardPortrait(
+                                      Pal.rivalRobes[rival.hue], rival.hue + 5,
+                                      size: 58),
+                                ),
                                 const SizedBox(width: 6),
                                 Flexible(
                                   child: Column(
@@ -241,9 +245,17 @@ class _DuelScreenState extends State<DuelScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        SizedBox(width: 130, child: HpBar(v.hp[1], d.maxHp[1])),
+                        SizedBox(
+                            width: 130, child: DrainHpBar(v.hp[1], d.maxHp[1])),
                         const SizedBox(width: 6),
-                        MultBadge(yourTurn ? d.baseMult[1] + v.storm : v.mult),
+                        MultPop(yourTurn
+                            ? d.baseMult[1] +
+                                v.storm +
+                                (rival.has(Twist.fury) &&
+                                        v.hp[1] * 2 <= d.maxHp[1]
+                                    ? furyMult
+                                    : 0)
+                            : v.mult),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -291,7 +303,9 @@ class _DuelScreenState extends State<DuelScreen> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const WizardPortrait(Pal.teal, 2, size: 60),
+                            const PortraitFx(
+                                side: 0,
+                                child: WizardPortrait(Pal.teal, 2, size: 60)),
                             const SizedBox(width: 6),
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -305,10 +319,10 @@ class _DuelScreenState extends State<DuelScreen> {
                             const SizedBox(width: 10),
                             SizedBox(
                                 width: 150,
-                                child: HpBar(v.hp[0], d.maxHp[0],
+                                child: DrainHpBar(v.hp[0], d.maxHp[0],
                                     color: Pal.teal)),
                             const SizedBox(width: 6),
-                            MultBadge(
+                            MultPop(
                                 yourTurn ? v.mult : d.baseMult[0] + v.storm),
                             const SizedBox(width: 10),
                             for (final f in c.inTutorial

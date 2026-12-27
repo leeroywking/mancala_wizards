@@ -12,7 +12,9 @@ import '../core/content.dart';
 import '../core/duel.dart';
 import '../game/run_controller.dart';
 import 'art.dart';
+import 'fx/duel_signals.dart';
 import 'fx/spell_fx.dart';
+import 'fx/stone_motion.dart';
 import 'watercolor.dart';
 
 const fontFamily = 'Hand';
@@ -45,16 +47,19 @@ class DuelGame extends FlameGame {
     final centre = Offset(size.x / 2, size.y / 2);
     final fx = board.fx;
     final r = board.pitRadius;
+    // Stones take to the air first; the lights follow them.
+    final flying = board.animate(e);
     switch (e.type) {
       case EvType.pickup:
-        board.flash(e.spot!);
+        if (!flying) board.flash(e.spot!);
         fx.pickup(board.centreOf(e.spot!), e.side, r);
         _hand = e.spot;
       case EvType.drop:
         final to = e.spot!;
-        board.flash(to);
+        if (!flying) board.flash(to);
         fx.sow(board.centreOf(_hand ?? to), board.centreOf(to), e.side, r,
-            to.isStore);
+            to.isStore,
+            landIn: flying ? board.sowTime : 0.08);
         _hand = to;
       case EvType.capture:
         final store = Spot.store(e.side);
@@ -73,8 +78,13 @@ class DuelGame extends FlameGame {
               e.side == 0 ? Pal.teal : Pal.blood, 18);
         }
       case EvType.score:
-        board.strike(e.text, e.side);
+        board.strike(e.text, e.side, amount: e.amount);
         fx.strike(board.centreOf(Spot.store(e.side)), e.side, e.amount);
+        if (controller.speed > 0) {
+          // For widgets outside the board: portraits, health bars.
+          duelStrike.value =
+              DuelStrike(e.side, e.amount, SpellFx.strikeLandsIn);
+        }
       case EvType.extraTurn:
         _float('Extra turn!', centre + const Offset(0, -34), Pal.gold, 20);
         fx.extraTurn(board.centreOf(Spot.store(e.side)), board.storeRx * 1.25,
@@ -160,6 +170,204 @@ class BoardComponent extends PositionComponent with TapCallbacks {
 
   /// Spell effects, painted in with the board so they sit under the numbers.
   final fx = SpellFx();
+
+  /// Stones in the air. The snapshot stays the truth: a flying stone is only
+  /// hidden at its destination until it lands.
+  final motion = StoneMotion();
+  Snapshot? _synced; // the snapshot the flying stones belong to
+
+  double get _pace => c.speed.clamp(0.5, 8.0).toDouble();
+  double get _stoneR => _pitR * 0.2;
+
+  /// How long a sown stone is in the air.
+  double get sowTime => 0.3 / _pace;
+
+  /// Where stone [k] of [n] rests at [s].
+  Offset slotOf(Spot s, int k, int n) {
+    if (s.isStore) {
+      final shown = min(n, 40);
+      final o = stoneSlot(max(0, k - (n - shown)), shown);
+      return centreOf(s) + Offset(o.dx * storeRx * 1.15, o.dy * storeRy * 1.3);
+    }
+    return centreOf(s) +
+        stoneSlot(k, n) * (_pitR * 0.8) +
+        Offset(0, -_pitR * 0.06);
+  }
+
+  int _seedOf(Spot s, int k, int n) =>
+      s.isStore ? max(0, k - (n - min(n, 40))) : k + s.pit * 7;
+
+  void _fly(Stone stone, Offset from, Spot to, int k, int n,
+      {double delay = 0,
+      double life = 0.45,
+      double? lift,
+      double startScale = 1,
+      bool ghost = false}) {
+    motion.launch(stone, from, slotOf(to, k, n), to, _seedOf(to, k, n), _stoneR,
+        delay: delay / _pace,
+        life: life / _pace,
+        lift: lift,
+        startScale: startScale,
+        ghost: ghost);
+  }
+
+  static bool _same(List<Stone> a, List<Stone> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  /// Send the stones this event moved through the air. Returns false when
+  /// nothing can be animated (no time passes, or there is no earlier
+  /// position to fly from) and the board should simply show the snapshot.
+  bool animate(DuelEvent e) {
+    final prev = _synced;
+    _synced = e.snap;
+    if (c.speed <= 0 || prev == null) {
+      motion.clear();
+      return false;
+    }
+    final was = prev.board, now = e.snap.board;
+    switch (e.type) {
+      case EvType.pickup:
+        final s = e.spot!;
+        motion.cancelTo(s);
+        if (!s.isStore) {
+          motion.liftHand(was.at(s), centreOf(s), _pitR, _stoneR, s.pit * 7);
+        }
+      case EvType.drop:
+        final s = e.spot!;
+        final n = now.at(s).length;
+        if (n == 0) break;
+        final held = motion.hasHand;
+        _fly(
+            now.at(s).last,
+            held ? motion.handHover : centreOf(s) + Offset(0, -_pitR),
+            s,
+            n - 1,
+            n,
+            life: 0.3,
+            lift: _pitR * 0.35,
+            startScale: held ? StoneMotion.handScale : 1);
+        motion.releaseFromHand(centreOf(s));
+      case EvType.capture:
+        // Loot is the facing pit's stones, then the stone that landed.
+        final s = e.spot!, opp = Board.opposite(s), home = Spot.store(e.side);
+        final all = now.at(home);
+        final m = min(all.length - was.at(home).length, 30);
+        final fromOpp = min(was.at(opp).length, m);
+        // Stones still on their way to either pit finish landing first.
+        final wait = motion.remainingTo(s) * _pace;
+        final oppWait = motion.remainingTo(opp) * _pace;
+        final oppAir = min(motion.hiddenAt(opp), fromOpp);
+        for (var j = 0; j < m; j++) {
+          final k = all.length - m + j;
+          final mine = j >= fromOpp;
+          final late = mine ? wait : (j >= fromOpp - oppAir ? oppWait : 0.0);
+          _fly(all[k], mine ? slotOf(s, 0, 1) : slotOf(opp, j, fromOpp), home,
+              k, k + 1,
+              delay: max(0.12 + j * 0.045, late), life: 0.5, ghost: late > 0);
+        }
+      case EvType.sweep:
+        for (var side = 0; side < 2; side++) {
+          final home = Spot.store(side);
+          final all = now.at(home);
+          var total = 0;
+          for (final p in was.pits[side]) {
+            total += p.length;
+          }
+          total = min(total, all.length);
+          var j = 0;
+          for (var i = 0; i < Board.pitsPerSide; i++) {
+            final pit = Spot(side, i);
+            motion.cancelTo(pit);
+            final n = was.at(pit).length;
+            for (var q = 0; q < n && j < total; q++, j++) {
+              final k = all.length - total + j;
+              _fly(all[k], slotOf(pit, q, n), home, k, k + 1,
+                  delay: i * 0.07 + q * 0.025, life: 0.55);
+            }
+          }
+        }
+      case EvType.refill:
+        // The stores pour the stones back out across the fresh board.
+        motion.clear();
+        for (var side = 0; side < 2; side++) {
+          final home = centreOf(Spot.store(side));
+          for (var i = 0; i < Board.pitsPerSide; i++) {
+            final pit = Spot(side, i);
+            final list = now.at(pit);
+            for (var q = 0; q < list.length; q++) {
+              _fly(
+                  list[q],
+                  home + Offset(0, (q - list.length / 2) * _stoneR * 1.5),
+                  pit,
+                  q,
+                  list.length,
+                  delay: (Board.pitsPerSide - 1 - i) * 0.07 + q * 0.05,
+                  life: 0.5,
+                  ghost: true);
+            }
+          }
+        }
+      case EvType.spell:
+        final s = e.spot;
+        if (s == null) break;
+        final list = now.at(s);
+        final gained = list.length - was.at(s).length;
+        if (!s.isStore) {
+          // Two facing pits traded places.
+          final o = Board.opposite(s);
+          if (!_same(list, was.at(s)) &&
+              _same(list, was.at(o)) &&
+              _same(now.at(o), was.at(s))) {
+            for (final pair in [(s, o), (o, s)]) {
+              final to = now.at(pair.$1);
+              motion.cancelTo(pair.$1);
+              for (var q = 0; q < to.length; q++) {
+                _fly(
+                    to[q], slotOf(pair.$2, q, to.length), pair.$1, q, to.length,
+                    delay: q * 0.03, life: 0.5, lift: _pitR * 1.2);
+              }
+            }
+            break;
+          }
+        }
+        if (gained <= 0) break;
+        // Blown along from the pit before, or conjured from thin air.
+        final src = s.isStore
+            ? Spot(s.side, Board.pitsPerSide - 1)
+            : s.pit > 0
+                ? Spot(s.side, s.pit - 1)
+                : null;
+        final blown =
+            src != null && now.at(src).isEmpty && was.at(src).length == gained;
+        for (var j = 0; j < gained; j++) {
+          final k = list.length - gained + j;
+          final to = slotOf(s, k, k + 1);
+          _fly(
+              list[k],
+              blown ? slotOf(src, j, gained) : to + Offset(0, -_pitR * 2.4),
+              s,
+              k,
+              k + 1,
+              delay: j * (blown ? 0.04 : 0.1),
+              life: 0.42,
+              lift: blown ? null : 0,
+              startScale: blown ? 1 : 1.5,
+              ghost: !blown);
+        }
+        if (blown) motion.cancelTo(src);
+      case EvType.turn || EvType.win:
+        motion.dropHand();
+      case EvType.tally || EvType.score || EvType.extraTurn:
+        break;
+    }
+    return true;
+  }
+
   double get pitRadius => _pitR;
   double get storeRx => _storeW * 0.36;
   double get storeRy => _body.height * 0.36;
@@ -188,11 +396,29 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   double _strikeT = 0;
 
   /// Show a strike ("7 x 3 = 21") in place of the running tally for a beat.
-  void strike(String text, int side) {
+  /// With [amount], the total counts up instead of just appearing.
+  void strike(String text, int side, {int amount = 0}) {
     _strike = text;
     _strikeSide = side;
     _strikeT = 1.1;
+    final cut = text.lastIndexOf('=');
+    final rolls =
+        amount > 1 && cut >= 0 && text.substring(cut + 1).trim() == '$amount';
+    _strikeHead = rolls ? text.substring(0, cut + 1) : null;
+    _strikeAmount = amount;
   }
+
+  String? _strikeHead; // "7 × 3 =" while the total counts up
+  int _strikeAmount = 0;
+  TextPainter? _rollTp;
+  String? _rollText;
+
+  // Little pops when a number changes.
+  final _counts = List<int>.filled(14, -1);
+  final _pops = List<double>.filled(14, 0);
+  int _bankSeen = 0, _multSeen = 0;
+  double _tallyT = 0;
+  static const _popTime = 0.26;
 
   void flash(Spot s) {
     _flash = s;
@@ -203,6 +429,17 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   void update(double dt) {
     _time += dt;
     fx.update(dt);
+    // A snapshot that did not come through an event (a new duel, a lesson
+    // reset) has nothing in the air.
+    if (!identical(c.view, _synced)) {
+      motion.clear();
+      _synced = c.view;
+    }
+    motion.update(dt, _pace, flash);
+    for (var i = 0; i < 14; i++) {
+      if (_pops[i] > 0) _pops[i] = max(0, _pops[i] - dt);
+    }
+    if (_tallyT > 0) _tallyT = max(0, _tallyT - dt);
     if (_flashT > 0) _flashT = max(0, _flashT - dt);
     if (_strikeT > 0) _strikeT = max(0, _strikeT - dt);
   }
@@ -329,32 +566,14 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     // Pigment soaking into the wood, then the stones, then light in the air.
     fx.paintUnder(canvas);
     for (var side = 0; side < 2; side++) {
-      final sc = centreOf(Spot.store(side));
-      final store = b.stores[side];
-      final shown = min(store.length, 40);
-      for (var k = 0; k < shown; k++) {
-        final o = stoneSlot(k, shown);
-        _stone(
-            canvas,
-            sc + Offset(o.dx * srx * 1.15, o.dy * sry * 1.3),
-            store[store.length - shown + k],
-            k,
-            Spot.store(side),
-            k == shown - 1);
-      }
+      _stones(canvas, Spot.store(side), b.stores[side]);
       for (var i = 0; i < Board.pitsPerSide; i++) {
-        final spot = Spot(side, i);
-        final pc = centreOf(spot);
-        final stones = b.pits[side][i];
-        for (var k = 0; k < stones.length; k++) {
-          final o = stoneSlot(k, stones.length);
-          _stone(canvas, pc + o * (_pitR * 0.8) + Offset(0, -_pitR * 0.06),
-              stones[k], k + i * 7, spot, k == stones.length - 1);
-        }
+        _stones(canvas, Spot(side, i), b.pits[side][i]);
       }
     }
     fx.paintMotes(canvas);
     fx.paintOver(canvas);
+    motion.paint(canvas);
 
     // Numbers and runes go on last so no spell can hide them.
     for (var side = 0; side < 2; side++) {
@@ -362,11 +581,13 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       final lc = Offset(sc.dx + (side == 0 ? -1 : 1) * srx * 1.35,
           sc.dy + (side == 0 ? 1 : -1) * sry * 0.95);
       wash(canvas, blob(lc, 13, 12, 90 + side), Pal.paper, alpha: 0.92);
-      _label(canvas, '${b.stores[side].length}', lc, 15, bold: true);
+      _label(canvas, '${b.stores[side].length}', lc, 15,
+          bold: true, scale: _pop(Spot.store(side), b.stores[side].length));
       for (var i = 0; i < Board.pitsPerSide; i++) {
         final pc = centreOf(Spot(side, i));
         final ly = side == 0 ? pc.dy + _pitR + 9 : pc.dy - _pitR - 9;
-        _label(canvas, '${b.pits[side][i].length}', Offset(pc.dx, ly), 14);
+        _label(canvas, '${b.pits[side][i].length}', Offset(pc.dx, ly), 14,
+            scale: _pop(Spot(side, i), b.pits[side][i].length));
         final rune = side == 0 ? c.duel?.runes[i] : null;
         if (rune != null) {
           final rc = pc + Offset(_pitR * 0.8, _pitR * 0.75);
@@ -390,19 +611,41 @@ class BoardComponent extends PositionComponent with TapCallbacks {
 
     // The running tally for the turn in progress (chips x mult), or the
     // strike that just landed.
+    if (v.bank > _bankSeen || v.mult > _multSeen) _tallyT = _popTime;
+    _bankSeen = v.bank;
+    _multSeen = v.mult;
     if (_strikeT > 0) {
       final pop = 1 + 0.25 * max(0, _strikeT - 0.9) / 0.2;
+      final color = darken(_strikeSide == 0 ? Pal.teal : Pal.blood, 0.35);
       canvas.save();
       canvas.translate(_body.center.dx, _body.center.dy);
-      canvas.scale(pop);
-      _label(canvas, _strike!, Offset.zero, 34,
-          bold: true,
-          color: darken(_strikeSide == 0 ? Pal.teal : Pal.blood, 0.35));
+      final head = _strikeHead;
+      final rolled = min(1.0, (1.1 - _strikeT) / 0.5);
+      if (head == null || rolled >= 1) {
+        canvas.scale(pop * (1 + 0.12 * _bump(1.1 - _strikeT - 0.5, 0.2)));
+        _label(canvas, _strike!, Offset.zero, 34, bold: true, color: color);
+      } else {
+        // The total counts up; one painter, re-laid only when it changes.
+        final shown =
+            (_strikeAmount * (1 - (1 - rolled) * (1 - rolled))).round();
+        final text = '$head $shown';
+        if (text != _rollText) {
+          _rollText = text;
+          (_rollTp ??= TextPainter(textDirection: TextDirection.ltr))
+            ..text = TextSpan(text: text, style: _style(34, true, color))
+            ..layout();
+        }
+        canvas.scale(pop);
+        // Anchored where the finished line will sit, so it does not slide.
+        final w = _painter(_strike!, 34, true, color).width;
+        _rollTp!.paint(canvas, Offset(-w / 2, -_rollTp!.height / 2));
+      }
       canvas.restore();
     } else {
       _label(canvas, '${v.bank} × ${v.mult}', _body.center, 28,
           bold: true,
-          color: darken(v.current == 0 ? Pal.teal : Pal.blood, 0.35));
+          color: darken(v.current == 0 ? Pal.teal : Pal.blood, 0.35),
+          scale: 1 + 0.2 * _bump(_popTime - _tallyT, _popTime));
     }
     canvas.restore();
   }
@@ -450,6 +693,37 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     }
   }
 
+  /// 0 → 1 → 0 over [span] seconds, starting at [t] = 0.
+  double _bump(double t, double span) =>
+      t <= 0 || t >= span ? 0 : sin(pi * t / span);
+
+  /// The scale for a count label: a small pop when its number changes.
+  double _pop(Spot s, int count) {
+    final i = StoneMotion.indexOf(s);
+    if (_counts[i] != count) {
+      if (_counts[i] >= 0) _pops[i] = _popTime;
+      _counts[i] = count;
+    }
+    return 1 + 0.4 * _bump(_popTime - _pops[i], _popTime);
+  }
+
+  /// The stones resting at [spot]: all but those still in the air, nudged
+  /// apart for a moment when a new one lands among them.
+  void _stones(Canvas canvas, Spot spot, List<Stone> list) {
+    final int n = max(0, list.length - motion.hiddenAt(spot));
+    if (n == 0) return;
+    final centre = centreOf(spot);
+    final settle = motion.jostleAt(spot);
+    final push = settle > 0 ? 1 + 0.09 * sin(pi * settle) : 1.0;
+    final int first = spot.isStore ? max(0, n - 40) : 0;
+    for (var k = first; k < n; k++) {
+      var at = slotOf(spot, k, n);
+      final newest = k == n - 1;
+      if (push != 1 && !newest) at = centre + (at - centre) * push;
+      _stone(canvas, at, list[k], _seedOf(spot, k, n), spot, newest);
+    }
+  }
+
   void _stone(
       Canvas canvas, Offset at, Stone s, int seed, Spot spot, bool newest) {
     var r = _pitR * 0.2;
@@ -457,27 +731,37 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     paintStone(canvas, at, r, s, seed);
   }
 
+  TextStyle _style(double size, bool bold, Color? color) => TextStyle(
+        fontFamily: fontFamily,
+        fontSize: size,
+        color: color ?? Pal.ink.withValues(alpha: bold ? 0.95 : 0.75),
+        shadows: !bold
+            ? null
+            : const [
+                Shadow(color: Pal.paper, blurRadius: 5),
+                Shadow(color: Pal.paper, blurRadius: 2),
+              ],
+      );
+
+  TextPainter _painter(String text, double size, bool bold, Color? color) =>
+      _labels.putIfAbsent(
+          '$text/$size/$color',
+          () => TextPainter(
+                text: TextSpan(text: text, style: _style(size, bold, color)),
+                textDirection: TextDirection.ltr,
+              )..layout());
+
   void _label(Canvas canvas, String text, Offset centre, double size,
-      {bool bold = false, Color? color}) {
-    final tp = _labels.putIfAbsent('$text/$size/$color', () {
-      return TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            fontFamily: fontFamily,
-            fontSize: size,
-            color: color ?? Pal.ink.withValues(alpha: bold ? 0.95 : 0.75),
-            shadows: !bold
-                ? null
-                : const [
-                    Shadow(color: Pal.paper, blurRadius: 5),
-                    Shadow(color: Pal.paper, blurRadius: 2),
-                  ],
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-    });
-    tp.paint(canvas, centre - Offset(tp.width / 2, tp.height / 2));
+      {bool bold = false, Color? color, double scale = 1}) {
+    final tp = _painter(text, size, bold, color);
+    if (scale == 1) {
+      tp.paint(canvas, centre - Offset(tp.width / 2, tp.height / 2));
+      return;
+    }
+    canvas.save();
+    canvas.translate(centre.dx, centre.dy);
+    canvas.scale(scale);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
   }
 }

@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 
-def cutout(im, tol=22, seal=13):
+def cutout(im, tol=22, seal=13, floor=0.04):
     rgb = np.asarray(im.convert("RGB")).astype(np.float32)
     white = (rgb.min(axis=2) > 255 - tol).astype(np.uint8) * 255
     # Shrink the white first so the fill cannot leak through gaps in an outline
@@ -32,7 +32,7 @@ def cutout(im, tol=22, seal=13):
     alpha = np.clip(np.maximum(inside, soft * 1.15), 0, 1)
     a = np.clip(alpha, 1e-3, 1)[..., None]
     col = np.clip((rgb - (1 - a) * 255) / a, 0, 255)
-    alpha[alpha < 0.04] = 0
+    alpha[alpha < floor] = 0
     return Image.fromarray(np.dstack([col, alpha[..., None] * 255]).astype(np.uint8), "RGBA")
 
 
@@ -102,7 +102,7 @@ def main():
             # Pale glass stones have faint outlines: seal harder so they stay solid.
             # A white animal on grainy paper needs a looser idea of "white".
             tol = {"fam_hare": 40}.get(k, 22)
-            c = trim(cutout(im, seal=45) if kind in ("stone", "coin") else cutout(im, tol=tol))
+            c = trim(cutout(im, seal=45) if kind in ("stone", "coin") else cutout(im, tol=tol, floor=0.1 if tol > 22 else 0.04))
             if kind not in ("store",):
                 c = square(c)
             fit(c, SIZES[kind]).save(out / f"{k}.png", optimize=True)

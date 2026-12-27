@@ -1,7 +1,8 @@
 # Mancala Wizards
 
 A roguelike where wizards duel at mancala. Sow stones, bend the rules with
-familiars and spells, and outwit three rivals.
+familiars, runes and spells, and climb three acts of rivals to topple the
+Archmage.
 
 Built with Flutter and Flame. Landscape, offline, single-player.
 
@@ -20,6 +21,29 @@ the turn passes, the bank strikes for chips x mult. When a row runs dry both
 wizards sweep their leftover stones home (those strike too), the board is
 reset and both gain +1 mult.
 
+## A run
+
+Nine duels in three acts. The third duel of each act is a boss with a
+signature twist (Brambles, Stoneskin, Leech, Lullaby; the Archmage has
+Tempest and Fury), drawn from a pool so runs differ. Ordinary rivals pick up
+a random twist in acts two and three. Beating a boss offers one of three
+boons (more health, a familiar slot, flat strike damage, a Phoenix Feather,
+gold). A Phoenix Feather lets you fight a lost duel again. Between duels the
+stall sells familiars, pit runes, spells and health tonics. The run is saved
+at every stall and duel start.
+
+## Luck
+
+Three things are random and visible before you choose a move: a coin toss
+for who moves first, an uneven layout of each fresh board, and a few special
+stones (ember = 3 chips, star = +1 mult, gold = 1 gold) scattered on both
+rows. This follows the usual advice to prefer "input" randomness, which
+shapes the choices you are given, over "output" randomness, which rolls dice
+on the result of a choice, and Richard Garfield's point that luck lets a
+weaker player win sometimes. In the simulator it narrowed the gap between a
+careless and a planning player on Adept from 23% v 83% of runs won to
+about 27% v 67%.
+
 ## Headless simulator
 
 `lib/core/sim.dart` plays whole duels and whole runs with no art and no
@@ -30,23 +54,26 @@ animation, spread over every core. `tools/sim.dart` drives it:
     dart run tools/sim.dart variants    # rule variants side by side (the `Rules` class)
     dart run tools/sim.dart combos      # every familiar alone and in pairs
     dart run tools/sim.dart builds      # whole runs by starting familiar
+    dart run tools/sim.dart bosses      # each familiar against each boss twist
     dart run tools/sim.dart trace 1 2 7 # one duel, move by move, as text
 
 The AI has six levels, from Fumbler (follows the board hints, blunders 60%
-of the time) to Master (reads three turns ahead). A difficulty picks a level
-for each rival. As a guide, whole runs won by a simulated player of each skill:
+of the time) to Master (reads three turns ahead). A difficulty sets a level
+for each of the nine rivals. Whole runs won by a simulated player of each
+skill (400 runs each):
 
-| Player  | Novice | Apprentice | Adept | Archmage |
-|---------|-------:|-----------:|------:|---------:|
-| Fumbler |    27% |         7% |    1% |       0% |
-| Casual  |    63% |        31% |   14% |       2% |
-| Greedy  |    86% |        59% |   37% |      14% |
-| Planner |    93% |        84% |   70% |      37% |
-| Wary    |   100% |        99% |   95% |      75% |
+| Player  | Novice | Apprentice | Adept | Archmage | Legend |
+|---------|-------:|-----------:|------:|---------:|-------:|
+| Fumbler |    45% |        13% |    1% |       0% |     0% |
+| Casual  |    89% |        62% |   27% |       6% |     0% |
+| Greedy  |    96% |        70% |   52% |      22% |     1% |
+| Planner |    98% |        86% |   67% |      31% |     3% |
+| Wary    |   100% |        99% |   96% |      89% |    29% |
+| Master  |   100% |       100% |   99% |      96% |    47% |
 
-The simulated player shops simply and only casts Mend, so a person who uses
-spells and runes well should do somewhat better. `test/balance_test.dart`
-holds loose versions of these targets.
+The simulated player shops by a fixed preference list and only casts Mend,
+so a person who uses spells and runes well should do somewhat better.
+`test/balance_test.dart` holds loose versions of these targets.
 
 "Fun" is measured by proxies taken from published design advice: Sid Meier's
 "interesting decisions" (a choice needs a trade-off and must depend on the
@@ -64,3 +91,8 @@ The paintings in `assets/art` were generated locally with Qwen-Image
 
 Fonts (IM Fell English, Patrick Hand) are under the SIL Open Font License;
 see `assets/fonts`.
+
+## Licence
+
+The code is under the MIT licence (see `LICENSE`). The fonts keep their own
+licence, as above.

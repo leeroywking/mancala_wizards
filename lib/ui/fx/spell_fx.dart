@@ -135,6 +135,9 @@ class SpellFx {
     return p;
   }
 
+  /// Seconds from a strike being called to its bolt landing.
+  static const strikeLandsIn = 0.54;
+
   static Color sideColor(int side) => side == 0 ? Pal.teal : Pal.blood;
 
   // ---------------------------------------------------------------- triggers
@@ -187,7 +190,8 @@ class SpellFx {
 
   /// One stone sown: a ribbon of wash from the last spot, a puff where it
   /// lands, and a twinkle if it lands in a store.
-  void sow(Offset from, Offset to, int side, double pitR, bool intoStore) {
+  void sow(Offset from, Offset to, int side, double pitR, bool intoStore,
+      {double landIn = 0.08}) {
     final col = sideColor(side);
     final d = (to - from).distance;
     final up = from.dy == to.dy ? -min(pitR * 1.1, d * 0.4) : 0.0;
@@ -202,10 +206,10 @@ class SpellFx {
       ..cx = (from.dx + to.dx) / 2 + out
       ..cy = (from.dy + to.dy) / 2 + up;
     bloom(to, lighten(col, 0.2), pitR * (intoStore ? 0.95 : 0.8),
-        delay: 0.08, life: 0.5);
-    specks(to, lighten(col, 0.55), 2, spread: pitR * 0.7, delay: 0.08);
+        delay: landIn, life: 0.5);
+    specks(to, lighten(col, 0.55), 2, spread: pitR * 0.7, delay: landIn);
     if (intoStore) {
-      stars(to, Pal.gold, 2, spread: pitR * 0.8, delay: 0.08);
+      stars(to, Pal.gold, 2, spread: pitR * 0.8, delay: landIn);
     }
   }
 
