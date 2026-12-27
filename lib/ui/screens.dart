@@ -776,9 +776,7 @@ class EndScreen extends StatelessWidget {
                   style: ink(44, height: 1.1, title: true)),
               Text(
                   won
-                      ? 'The Archmage reads it twice and puts the kettle on. The '
-                          '${difficulties[c.run.difficulty].name} journey is '
-                          'done.'
+                      ? 'The Archmage reads it twice and puts the kettle on.'
                       : '${rival.name} stopped you in '
                           '${biomeNames[c.run.act]}, duel '
                           '${c.run.rivalIndex + 1} of $runLength.',

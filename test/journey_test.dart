@@ -135,6 +135,20 @@ void main() {
     expect(find.text('Rivals: Apprentice'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    // The fullest pre-duel card: a new land, a quote and a twist.
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    for (final at in [6, 7, 8]) {
+      c.run.rivalIndex = at;
+      c.notifyListeners();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.takeException(), isNull);
+      await shot(tester, key, 'small_intro_$at');
+      final r = tester.getRect(find.text('Duel!'));
+      expect(r.bottom, lessThanOrEqualTo(360), reason: 'stop $at');
+    }
+
     c.newRun();
     c.pickFamiliar(c.picks.first);
     c.beginDuel();
