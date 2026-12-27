@@ -93,6 +93,9 @@ def main():
             if k == "wood":
                 im = Image.blend(im, Image.new("RGB", im.size, (120, 78, 40)), 0.28)
             im.resize((1280, 714), Image.LANCZOS).save(out / f"{k}.jpg", quality=86)
+        elif k.startswith("biome_"):
+            # Journey panels: wide scenes, no cutout. Picked seeds are renamed biome_<land>.png first.
+            im.convert("RGB").resize((768, 384), Image.LANCZOS).save(out / f"{k}.jpg", quality=84)
         elif k == "title":
             im.convert("RGB").resize((900, 900), Image.LANCZOS).save(out / "title.jpg", quality=88)
         else:
