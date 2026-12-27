@@ -428,7 +428,7 @@ class FeelToggles extends StatelessWidget {
               fontSize: 14,
               onTap: () => feel.sound = !feel.sound),
           const SizedBox(width: 10),
-          InkButton('Buzz: ${feel.haptics ? 'on' : 'off'}',
+          InkButton('Vibration: ${feel.haptics ? 'on' : 'off'}',
               key: const Key('buzzToggle'),
               color: Pal.paperDark,
               fontSize: 14,

@@ -72,7 +72,7 @@ class TitleScreen extends StatelessWidget {
                     InkButton(c.hasSave ? 'New run' : 'Begin a run',
                         fontSize: c.hasSave ? 17 : 21,
                         color: c.hasSave ? Pal.sky : Pal.gold,
-                        onTap: () => _chooseDifficulty(context, c)),
+                        onTap: c.newRun),
                     const SizedBox(width: 14),
                     InkButton('Tutorial',
                         color: Pal.teal, onTap: c.startTutorial),
@@ -86,7 +86,23 @@ class TitleScreen extends StatelessWidget {
                             text: _rules.trim())),
                   ]),
                   const SizedBox(height: 10),
-                  const FeelToggles(),
+                  Row(children: [
+                    const FeelToggles(),
+                    if (c.canChooseTier) ...[
+                      const SizedBox(width: 10),
+                      InkButton('Rivals: ${difficulties[c.difficulty].name}',
+                          key: const Key('tier'),
+                          color: Pal.paperDark,
+                          fontSize: 14,
+                          onTap: c.cycleTier),
+                    ],
+                  ]),
+                  if (c.canChooseTier)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, left: 4),
+                      child: Text(difficulties[c.difficulty].blurb,
+                          style: ink(13, italic: true)),
+                    ),
                 ],
               ),
             ),
@@ -410,7 +426,7 @@ class _DuelScreenState extends State<DuelScreen> {
                             style: ink(14, italic: true)),
                       ),
                       const SizedBox(height: 12),
-                      InkButton('Begin a run', onTap: () => c.newRun(0)),
+                      InkButton('Begin a run', onTap: c.newRun),
                     ] else ...[
                       Text('You earn ${c.lastReward} gold.', style: ink(18)),
                       const SizedBox(height: 12),
@@ -729,6 +745,12 @@ class EndScreen extends StatelessWidget {
                       : '${rival.name} ${rival.title} wins duel '
                           '${c.run.rivalIndex + 1} of $runLength.',
                   style: ink(18, italic: true)),
+              if (won && c.newlyUnlocked != null)
+                Text(
+                    'Word spreads. ${difficulties[c.newlyUnlocked!].name} '
+                    'rivals will meet you on the next journey.',
+                    key: const Key('unlocked'),
+                    style: ink(16)),
               const SizedBox(height: 12),
               if (retry) ...[
                 InkButton('Burn a Phoenix Feather and fight again',
@@ -1056,57 +1078,3 @@ class _LessonBar extends StatelessWidget {
 }
 
 /// Ask how strong the rivals should be, then start the run.
-void _chooseDifficulty(BuildContext context, RunController c) {
-  showDialog<void>(
-    context: context,
-    builder: (ctx) => Center(
-      child: Material(
-        type: MaterialType.transparency,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-                color: Pal.paper, borderRadius: BorderRadius.circular(18)),
-            child: WashCard(
-              color: Pal.paper,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('How cunning are your rivals?',
-                        style: ink(24, title: true)),
-                    const SizedBox(height: 6),
-                    for (var i = 0; i < difficulties.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 130,
-                              child: InkButton(difficulties[i].name,
-                                  key: Key('diff$i'),
-                                  color: i == c.difficulty ? Pal.gold : Pal.sky,
-                                  fontSize: 17, onTap: () {
-                                Navigator.of(ctx).pop();
-                                c.newRun(i);
-                              }),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(difficulties[i].blurb,
-                                  style: ink(15, height: 1.1)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}

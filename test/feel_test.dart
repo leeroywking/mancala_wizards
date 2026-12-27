@@ -91,7 +91,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('the title screen has sound and buzz switches', (tester) async {
+  testWidgets('the title screen has sound and vibration switches', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -105,7 +105,7 @@ void main() {
     expect(feel.sound, false);
     await tester.tap(find.byKey(const Key('buzzToggle')));
     await tester.pump();
-    expect(find.text('Buzz: off'), findsOneWidget);
+    expect(find.text('Vibration: off'), findsOneWidget);
     expect(rec.buzzed, isEmpty);
   });
 }

@@ -52,11 +52,11 @@ void main() {
         .pumpWidget(RepaintBoundary(key: key, child: MancalaWizardsApp(c)));
     await shot(tester, key, '1_title');
 
+    // No difficulty picker for a new player: the run just begins.
+    expect(find.byKey(const Key('tier')), findsNothing);
+    expect(c.difficulty, firstTier);
+    c.difficulty = 0; // a gentle tier, so the scripted player gets through
     await tester.tap(find.text('Begin a run'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await shot(tester, key, '1_difficulty');
-    await tester.tap(find.byKey(const Key('diff0')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(c.difficulty, 0);
@@ -220,7 +220,7 @@ void main() {
     await tester.pump();
     expect(c.phase, Phase.pick);
     expect(c.inTutorial, false);
-    expect(c.difficulty, 0);
+    expect(c.difficulty, firstTier);
   });
 
   testWidgets('tapping a pit on the board sows it', (tester) async {
@@ -294,7 +294,7 @@ void main() {
     // Rules dialog fits and scrolls on a small screen.
     c.toTitle();
     await tester.pump();
-    await tester.tap(find.text('How to play'));
+    await tester.tap(find.text('Rules'));
     await tester.pump();
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(milliseconds: 400));

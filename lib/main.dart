@@ -78,4 +78,10 @@ class PrefsStore implements SaveStore {
       prefs.setString(_key, data);
     }
   }
+
+  @override
+  String? readMeta() => prefs.getString('meta');
+
+  @override
+  void writeMeta(String data) => prefs.setString('meta', data);
 }

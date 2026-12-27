@@ -17,15 +17,26 @@ enum Phase { title, pick, intro, duel, won, boon, shop, victory, defeat }
 abstract class SaveStore {
   String? read();
   void write(String? data);
+
+  /// What outlives a run: which tiers of rivals have been unlocked.
+  String? readMeta();
+  void writeMeta(String data);
 }
 
 class MemoryStore implements SaveStore {
-  String? data;
+  String? data, meta;
   @override
   String? read() => data;
   @override
   void write(String? d) => data = d;
+  @override
+  String? readMeta() => meta;
+  @override
+  void writeMeta(String d) => meta = d;
 }
+
+/// The first journey is against this tier of `difficulties`.
+const firstTier = 1;
 
 /// Owns the run and plays duel events back to the screen one at a time.
 class RunController extends ChangeNotifier {
@@ -35,7 +46,17 @@ class RunController extends ChangeNotifier {
       SaveStore? store,
       this.rules = standardRules})
       : _rng = rng ?? Random(),
-        store = store ?? MemoryStore();
+        store = store ?? MemoryStore() {
+    try {
+      final m = jsonDecode(this.store.readMeta() ?? '{}') as Map;
+      final top = difficulties.length - 1;
+      unlocked = ((m['unlocked'] ?? firstTier) as int).clamp(firstTier, top);
+      difficulty = ((m['chosen'] ?? unlocked) as int).clamp(0, unlocked);
+      lossStreak = (m['streak'] ?? 0) as int;
+    } catch (_) {
+      // Unreadable settings: start from the first journey.
+    }
+  }
 
   final Random _rng;
   final SaveStore store;
@@ -69,8 +90,47 @@ class RunController extends ChangeNotifier {
   String lessonText = '';
   Rival? _tutor;
 
-  /// Last difficulty chosen (index into `difficulties`).
-  int difficulty = 1;
+  /// The tier of rivals the next run is against (index into
+  /// `difficulties`). There is no picker for a new player: runs start at
+  /// [firstTier], and winning a run at the highest tier reached unlocks
+  /// the next.
+  int difficulty = firstTier;
+
+  /// The highest tier a run may be started at.
+  int unlocked = firstTier;
+
+  /// Runs lost in a row. After two, a gentler tier is offered.
+  int lossStreak = 0;
+
+  /// The tier just unlocked by the run that ended, for the victory screen.
+  int? newlyUnlocked;
+
+  /// Whether the title screen offers a choice of tier at all.
+  bool get canChooseTier => unlocked > firstTier || lossStreak >= 2;
+
+  /// Step to the next tier on offer, wrapping round.
+  void cycleTier() {
+    final lowest = lossStreak >= 2 ? 0 : firstTier;
+    difficulty = difficulty >= unlocked ? lowest : difficulty + 1;
+    _saveMeta();
+    notifyListeners();
+  }
+
+  void _saveMeta() => store.writeMeta(jsonEncode(
+      {'unlocked': unlocked, 'chosen': difficulty, 'streak': lossStreak}));
+
+  void _runEnded(bool won) {
+    if (won) {
+      lossStreak = 0;
+      if (run.difficulty == unlocked && unlocked < difficulties.length - 1) {
+        newlyUnlocked = ++unlocked;
+        difficulty = unlocked;
+      }
+    } else {
+      lossStreak++;
+    }
+    _saveMeta();
+  }
 
   Rival get rival => _tutor ?? run.rival;
   bool get inTutorial => lesson != null;
@@ -90,6 +150,7 @@ class RunController extends ChangeNotifier {
 
   void newRun([int? difficulty]) {
     this.difficulty = difficulty ?? this.difficulty;
+    newlyUnlocked = null;
     lesson = null;
     _tutor = null;
     run = RunState(_rng, this.difficulty, rules);
@@ -305,12 +366,14 @@ class RunController extends ChangeNotifier {
       phase = run.lastRival ? Phase.victory : Phase.won;
       if (run.lastRival) {
         store.write(null);
+        _runEnded(true);
       } else {
         _save();
       }
     } else if (d.winner == 1) {
       phase = Phase.defeat;
       if (run.feathers == 0) store.write(null);
+      _runEnded(false);
     } else if (banner.isEmpty || bannerSide == 1) {
       banner = 'Your move.';
       bannerSide = 0;

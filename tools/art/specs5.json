@@ -1,11 +1,65 @@
 [
- {"key": "biome_wood_a", "prompt": "A wide gentle landscape of an old whispering forest in early autumn: tall friendly oak and birch trees, dappled golden light, mushrooms and ferns, a sandy footpath winding from the left edge to the right edge through the middle of the picture. No people. Soft pale sky. The scene fills the whole picture edge to edge.", "w": 1024, "h": 1024, "seed": 11},
- {"key": "biome_wood_b", "prompt": "A wide gentle landscape of an old whispering forest in early autumn: tall friendly oak and birch trees, dappled golden light, mushrooms and ferns, a sandy footpath winding from the left edge to the right edge through the middle of the picture. No people. Soft pale sky. The scene fills the whole picture edge to edge.", "w": 1024, "h": 1024, "seed": 23},
- {"key": "biome_swamp_a", "prompt": "A wide gentle landscape of a misty swamp at dusk: still green water with lily pads, crooked willow trees hung with moss, reeds and cattails, glowing fireflies, a rickety wooden boardwalk winding from the left edge to the right edge through the middle of the picture. No people. Soft teal and moss-green palette. The scene fills the whole picture edge to edge.", "w": 1024, "h": 1024, "seed": 11},
- {"key": "biome_swamp_b", "prompt": "A wide gentle landscape of a misty swamp at dusk: still green water with lily pads, crooked willow trees hung with moss, reeds and cattails, glowing fireflies, a rickety wooden boardwalk winding from the left edge to the right edge through the middle of the picture. No people. Soft teal and moss-green palette. The scene fills the whole picture edge to edge.", "w": 1024, "h": 1024, "seed": 23},
- {"key": "biome_peak_a", "prompt": "A wide gentle landscape of high snowy mountains under a brewing storm: grey-violet peaks, pine trees, a stony switchback trail climbing from the left edge up to a tall crooked wizard's tower with a glowing window on a crag at the right. No people. Soft slate-blue and lavender palette. The scene fills the whole picture edge to edge.", "w": 1024, "h": 1024, "seed": 11},
- {"key": "biome_peak_b", "prompt": "A wide gentle landscape of high snowy mountains under a brewing storm: grey-violet peaks, pine trees, a stony switchback trail climbing from the left edge up to a tall crooked wizard's tower with a glowing window on a crag at the right. No people. Soft slate-blue and lavender palette. The scene fills the whole picture edge to edge.", "w": 1024, "h": 1024, "seed": 23},
- {"key": "wiz_fern", "prompt": "Head-and-shoulders portrait of a gentle plump forest druid woman with rosy cheeks, curly chestnut hair, a moss-green pointed hat with little red mushrooms and fern leaves growing on it, facing slightly right. Isolated and centered on a plain pure white background.", "w": 1024, "h": 1024, "seed": 7},
- {"key": "wiz_odo", "prompt": "Head-and-shoulders portrait of a lanky swamp wizard man with a long droopy grey moustache, sleepy eyes, a floppy murky teal pointed hat draped with water-weed and a small eel curled around his shoulders, facing slightly right. Isolated and centered on a plain pure white background.", "w": 1024, "h": 1024, "seed": 7},
- {"key": "wiz_sigrun", "prompt": "Head-and-shoulders portrait of a sturdy mountain sorceress with long blonde braids, wind-reddened cheeks, a pale ice-blue pointed hat trimmed with white fur and snowflake embroidery, a woolly scarf, facing slightly right. Isolated and centered on a plain pure white background.", "w": 1024, "h": 1024, "seed": 7}
+ {
+  "key": "wiz_fern",
+  "prompt": "Head-and-shoulders portrait of a gentle plump forest druid woman with rosy cheeks, curly chestnut hair, a moss-green pointed hat with little red mushrooms and fern leaves growing on it, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_sedge",
+  "prompt": "Head-and-shoulders portrait of a lanky swamp wizard man with a long droopy grey moustache, sleepy eyes, a floppy murky teal pointed hat draped with water-weed and a small eel curled around his shoulders, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_sigrun",
+  "prompt": "Head-and-shoulders portrait of a sturdy mountain sorceress with long blonde braids, wind-reddened cheeks, a pale ice-blue pointed hat trimmed with white fur and snowflake embroidery, a woolly scarf, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "biome_wood_11",
+  "prompt": "A wide gentle landscape of an old autumn forest: friendly oak and birch trees in russet and gold across the upper half, mushrooms and ferns at their roots. The lower third is an open, plain, pale sandy clearing with almost no detail. No people, no path. Soft pale sky. The scene fills the whole picture edge to edge.",
+  "w": 1536,
+  "h": 768,
+  "seed": 11
+ },
+ {
+  "key": "biome_mire_11",
+  "prompt": "A wide gentle landscape of a misty fen at dusk: crooked willows hung with moss, reeds and cattails and small glowing lights across the upper half. The lower third is plain, still, pale green water with a few lily pads and almost no detail. No people, no bridge. Soft teal and moss-green palette. The scene fills the whole picture edge to edge.",
+  "w": 1536,
+  "h": 768,
+  "seed": 11
+ },
+ {
+  "key": "biome_peak_11",
+  "prompt": "A wide gentle landscape of snowy mountains under a brewing storm: grey-blue peaks and pine trees across the upper half, a tall crooked wizard's tower with one glowing window on a crag at the upper right. The lower third is a plain, smooth, pale snow slope with almost no detail. No people, no path. Soft slate-blue palette. The scene fills the whole picture edge to edge.",
+  "w": 1536,
+  "h": 768,
+  "seed": 11
+ },
+ {
+  "key": "biome_wood_23",
+  "prompt": "A wide gentle landscape of an old autumn forest: friendly oak and birch trees in russet and gold across the upper half, mushrooms and ferns at their roots. The lower third is an open, plain, pale sandy clearing with almost no detail. No people, no path. Soft pale sky. The scene fills the whole picture edge to edge.",
+  "w": 1536,
+  "h": 768,
+  "seed": 23
+ },
+ {
+  "key": "biome_mire_23",
+  "prompt": "A wide gentle landscape of a misty fen at dusk: crooked willows hung with moss, reeds and cattails and small glowing lights across the upper half. The lower third is plain, still, pale green water with a few lily pads and almost no detail. No people, no bridge. Soft teal and moss-green palette. The scene fills the whole picture edge to edge.",
+  "w": 1536,
+  "h": 768,
+  "seed": 23
+ },
+ {
+  "key": "biome_peak_23",
+  "prompt": "A wide gentle landscape of snowy mountains under a brewing storm: grey-blue peaks and pine trees across the upper half, a tall crooked wizard's tower with one glowing window on a crag at the upper right. The lower third is a plain, smooth, pale snow slope with almost no detail. No people, no path. Soft slate-blue palette. The scene fills the whole picture edge to edge.",
+  "w": 1536,
+  "h": 768,
+  "seed": 23
+ }
 ]
