@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../game/feel.dart';
+
 import '../core/content.dart';
 import 'art.dart';
 import 'watercolor.dart';
@@ -103,7 +105,12 @@ class InkButton extends StatelessWidget {
       opacity: enabled ? 1 : 0.4,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                feel.play('tap');
+                onTap!();
+              },
         child: CustomPaint(
           painter: _Painter((canvas, size) {
             final p = blob(size.center(Offset.zero), size.width / 2 - 2,
@@ -406,4 +413,26 @@ Future<void> showInfo(BuildContext context,
       ),
     ),
   );
+}
+
+/// Sound and buzz switches, for the title screen and the pause menu.
+class FeelToggles extends StatelessWidget {
+  const FeelToggles({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: feel,
+        builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+          InkButton('Sound: ${feel.sound ? 'on' : 'off'}',
+              key: const Key('soundToggle'),
+              color: Pal.paperDark,
+              fontSize: 14,
+              onTap: () => feel.sound = !feel.sound),
+          const SizedBox(width: 10),
+          InkButton('Buzz: ${feel.haptics ? 'on' : 'off'}',
+              key: const Key('buzzToggle'),
+              color: Pal.paperDark,
+              fontSize: 14,
+              onTap: () => feel.haptics = !feel.haptics),
+        ]),
+      );
 }

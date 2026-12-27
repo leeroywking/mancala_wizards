@@ -85,6 +85,8 @@ class TitleScreen extends StatelessWidget {
                             maxWidth: 620,
                             text: _rules.trim())),
                   ]),
+                  const SizedBox(height: 10),
+                  const FeelToggles(),
                 ],
               ),
             ),
@@ -974,6 +976,8 @@ class _MenuButton extends StatelessWidget {
                                   Navigator.of(ctx).pop();
                                   c.abandon();
                                 }),
+                                const SizedBox(height: 6),
+                                const FeelToggles(),
                                 const SizedBox(height: 4),
                                 Text(
                                     'A duel in progress restarts when you return.',

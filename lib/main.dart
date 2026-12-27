@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'game/feel.dart';
 import 'game/run_controller.dart';
 import 'ui/art.dart';
 import 'ui/screens.dart';
@@ -16,6 +17,15 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await Art.load();
   final prefs = await SharedPreferences.getInstance();
+  feel
+    ..restore(
+        sound: prefs.getBool('sound') ?? true,
+        haptics: prefs.getBool('haptics') ?? true)
+    ..onChange = (sound, haptics) {
+      prefs.setBool('sound', sound);
+      prefs.setBool('haptics', haptics);
+    }
+    ..backend = (DeviceFeel()..warmUp());
   runApp(MancalaWizardsApp(RunController(store: PrefsStore(prefs))));
 }
 

@@ -8,6 +8,7 @@ import '../core/board.dart';
 import '../core/content.dart';
 import '../core/duel.dart';
 import '../core/run.dart';
+import 'feel.dart';
 import 'tutorial.dart';
 
 enum Phase { title, pick, intro, duel, won, boon, shop, victory, defeat }
@@ -362,6 +363,7 @@ class RunController extends ChangeNotifier {
 
   void takeBoon(BoonId b) {
     run.takeBoon(b);
+    feel.play('boon');
     toShop();
   }
 
@@ -373,7 +375,9 @@ class RunController extends ChangeNotifier {
   }
 
   void shopAction(void Function(RunState r) f) {
+    final before = run.gold;
     f(run);
+    if (run.gold != before) feel.play('coin');
     _save();
     notifyListeners();
   }

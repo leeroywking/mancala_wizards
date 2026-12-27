@@ -12,6 +12,7 @@ import '../core/content.dart';
 import '../core/duel.dart';
 import '../game/run_controller.dart';
 import 'art.dart';
+import '../game/feel.dart';
 import 'fx/duel_signals.dart';
 import 'fx/spell_fx.dart';
 import 'fx/stone_motion.dart';
@@ -26,6 +27,7 @@ class DuelGame extends FlameGame {
   final RunController controller;
   late final BoardComponent board;
   Spot? _hand; // where the sowing hand last was
+  int _sown = 0; // stones dropped so far in this sow
 
   @override
   Color backgroundColor() => const Color(0x00000000);
@@ -49,6 +51,7 @@ class DuelGame extends FlameGame {
     final r = board.pitRadius;
     // Stones take to the air first; the lights follow them.
     final flying = board.animate(e);
+    if (controller.speed > 0) _sound(e, flying);
     switch (e.type) {
       case EvType.pickup:
         if (!flying) board.flash(e.spot!);
@@ -127,6 +130,49 @@ class DuelGame extends FlameGame {
         fx.win(board.centreOf(Spot.store(e.side)), e.side);
       case EvType.turn:
         _hand = null;
+    }
+  }
+
+  /// What a moment in the duel sounds and feels like.
+  void _sound(DuelEvent e, bool flying) {
+    switch (e.type) {
+      case EvType.pickup:
+        _sown = 0;
+        feel.play('pickup');
+      case EvType.drop:
+        // Each stone of a sow lands one step higher up the scale.
+        final land = flying ? board.sowTime : 0.0;
+        if (e.spot!.isStore) {
+          feel.play('store', after: land);
+          feel.buzz(0, after: land);
+        } else {
+          feel.play('note${min(_sown, noteCount - 1)}',
+              volume: 0.8, after: land);
+        }
+        _sown++;
+      case EvType.capture:
+        feel.play('capture');
+        feel.buzz(1);
+      case EvType.tally:
+        feel.play('tally');
+      case EvType.score:
+        feel.play('cast');
+        feel.play('hit', after: SpellFx.strikeLandsIn);
+        feel.buzz(e.amount >= 10 ? 2 : 1, after: SpellFx.strikeLandsIn);
+      case EvType.extraTurn:
+        feel.play('extra');
+      case EvType.sweep:
+        feel.play('sweep');
+      case EvType.refill:
+        feel.play('refill');
+        feel.play('thunder', volume: 0.7, after: 0.35);
+      case EvType.spell:
+        feel.play('spell');
+        feel.buzz(1);
+      case EvType.win:
+        feel.play(e.side == 0 ? 'win' : 'lose', after: 0.3);
+      case EvType.turn:
+        break;
     }
   }
 
