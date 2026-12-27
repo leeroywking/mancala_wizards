@@ -178,33 +178,61 @@ class Rival {
           boss: j['boss']);
 }
 
+/// The lands a run crosses, one per act.
+const biomeNames = ['Russetwood', 'Lanternmire', 'Cloudstair'];
+
 /// A wizard who can turn up in a run, before health and skill are set.
+/// [biome] is the land (and so the act) they are met in.
 class Sheet {
   final String name;
   final String title;
   final int hue;
+  final int biome;
   final List<Twist> twists;
-  const Sheet(this.name, this.title, this.hue, [this.twists = const []]);
+  const Sheet(this.name, this.title, this.hue, this.biome,
+      [this.twists = const []]);
 }
 
+/// Three ordinary wizards live in each land; two of them turn up in a run.
 const regulars = <Sheet>[
-  Sheet('Brindle', 'the Apprentice', 0),
-  Sheet('Pip', 'the Pond-witch', 4),
-  Sheet('Garrick', 'the Tinker', 5),
-  Sheet('Odalys', 'the Star-reader', 6),
-  Sheet('Thistle', 'the Trickster', 7),
-  Sheet('Bram', 'the Bog Hermit', 8),
+  Sheet('Brindle', 'the Apprentice', 0, 0),
+  Sheet('Thistle', 'the Trickster', 7, 0),
+  Sheet('Fern', 'the Forager', 12, 0),
+  Sheet('Pip', 'the Pond-witch', 4, 1),
+  Sheet('Bram', 'the Bog Hermit', 8, 1),
+  Sheet('Sedge', 'the Eel-charmer', 13, 1),
+  Sheet('Garrick', 'the Tinker', 5, 2),
+  Sheet('Odalys', 'the Star-reader', 6, 2),
+  Sheet('Sigrun', 'the Frost-singer', 14, 2),
 ];
 
+/// Two bosses haunt each of the first two lands; one is met per run.
 const bosses = <Sheet>[
-  Sheet('Morwen', 'the Hedge-witch', 1, [Twist.brambles]),
-  Sheet('Grimsby', 'the Stone Warden', 9, [Twist.stoneskin]),
-  Sheet('Vesper', 'the Pale Countess', 10, [Twist.leech]),
-  Sheet('Nyx', 'the Dream-eater', 11, [Twist.lullaby]),
+  Sheet('Morwen', 'the Hedge-witch', 1, 0, [Twist.brambles]),
+  Sheet('Nyx', 'the Dream-eater', 11, 0, [Twist.lullaby]),
+  Sheet('Vesper', 'the Pale Countess', 10, 1, [Twist.leech]),
+  Sheet('Grimsby', 'the Fenstone Warden', 9, 1, [Twist.stoneskin]),
 ];
 
 const finalBoss =
-    Sheet('Quillon', 'the Archmage', 2, [Twist.tempest, Twist.fury]);
+    Sheet('Quillon', 'the Archmage', 2, 2, [Twist.tempest, Twist.fury]);
+
+/// The roster before the lands, kept so runs saved by older versions
+/// rebuild the same rivals.
+const regularsV1 = <Sheet>[
+  Sheet('Brindle', 'the Apprentice', 0, 0),
+  Sheet('Pip', 'the Pond-witch', 4, 0),
+  Sheet('Garrick', 'the Tinker', 5, 0),
+  Sheet('Odalys', 'the Star-reader', 6, 0),
+  Sheet('Thistle', 'the Trickster', 7, 0),
+  Sheet('Bram', 'the Bog Hermit', 8, 0),
+];
+const bossesV1 = <Sheet>[
+  Sheet('Morwen', 'the Hedge-witch', 1, 0, [Twist.brambles]),
+  Sheet('Grimsby', 'the Stone Warden', 9, 0, [Twist.stoneskin]),
+  Sheet('Vesper', 'the Pale Countess', 10, 0, [Twist.leech]),
+  Sheet('Nyx', 'the Dream-eater', 11, 0, [Twist.lullaby]),
+];
 
 /// Twists an ordinary rival may pick up in the later acts.
 const minorTwists = [Twist.quick, Twist.hoard, Twist.brambles, Twist.tempest];

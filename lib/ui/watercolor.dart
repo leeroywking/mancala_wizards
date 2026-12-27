@@ -42,6 +42,9 @@ class Pal {
     Color(0xFF7D8088),
     Color(0xFF8C2F3A),
     Color(0xFFA68CC4),
+    Color(0xFF6E8B4E),
+    Color(0xFF4C7A78),
+    Color(0xFF9CC3D9),
   ];
 }
 
@@ -191,7 +194,10 @@ void paintWizard(Canvas canvas, Rect r, Color robe, int seed,
           'wiz_grimsby',
           'wiz_vesper',
           'wiz_nyx',
-        ][(seed - 5) % 12]);
+          'wiz_fern',
+          'wiz_sedge',
+          'wiz_sigrun',
+        ][(seed - 5) % 15]);
   if (art != null) {
     Art.contain(canvas, art, r);
     return;

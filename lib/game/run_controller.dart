@@ -102,6 +102,10 @@ class RunController extends ChangeNotifier {
   /// Runs lost in a row. After two, a gentler tier is offered.
   int lossStreak = 0;
 
+  /// The stop the player's marker walks from when the next pre-duel card
+  /// opens: set on moving on after a win, null otherwise.
+  int? walkFrom;
+
   /// The tier just unlocked by the run that ended, for the victory screen.
   int? newlyUnlocked;
 
@@ -151,6 +155,7 @@ class RunController extends ChangeNotifier {
   void newRun([int? difficulty]) {
     this.difficulty = difficulty ?? this.difficulty;
     newlyUnlocked = null;
+    walkFrom = null;
     lesson = null;
     _tutor = null;
     run = RunState(_rng, this.difficulty, rules);
@@ -160,6 +165,20 @@ class RunController extends ChangeNotifier {
   }
 
   bool get hasSave => store.read() != null;
+
+  /// Where the saved run stands, e.g. "Lanternmire  ·  duel 5 of 9".
+  String? get savedCaption {
+    final data = store.read();
+    if (data == null) return null;
+    try {
+      final r = (jsonDecode(data) as Map<String, dynamic>)['run'];
+      final at = r['rivalIndex'] as int;
+      return '${biomeNames[at ~/ duelsPerAct]}  ·  duel ${at + 1} of '
+          '$runLength';
+    } catch (_) {
+      return null;
+    }
+  }
 
   void _save() {
     if (inTutorial) return;
@@ -182,6 +201,7 @@ class RunController extends ChangeNotifier {
       final j = jsonDecode(data) as Map<String, dynamic>;
       run = RunState.fromJson(j['run']);
       difficulty = run.difficulty;
+      walkFrom = null;
       lesson = null;
       _tutor = null;
       if (j['phase'] == 'won') {
@@ -450,6 +470,7 @@ class RunController extends ChangeNotifier {
   }
 
   void nextDuel() {
+    walkFrom = run.rivalIndex;
     run.rivalIndex++;
     run.shop = null;
     _toIntro();
@@ -458,6 +479,7 @@ class RunController extends ChangeNotifier {
   /// Burn a Phoenix Feather after a defeat and fight the same rival again.
   void retryDuel() {
     if (!run.useFeather()) return;
+    walkFrom = null;
     _toIntro();
   }
 

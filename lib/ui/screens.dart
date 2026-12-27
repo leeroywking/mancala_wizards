@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/content.dart';
 import '../game/run_controller.dart';
 import '../game/tutorial.dart';
+import 'journey.dart';
 import 'art.dart';
 import 'duel_game.dart';
 import 'fx/duel_widgets.dart';
@@ -27,7 +28,7 @@ When either row runs dry, both wizards sweep the stones left on their own row in
 
 A violet double ring marks a pit that earns an extra turn. A red ring marks a capture.
 
-A run is three acts of three duels; the third is a boss who bends a rule. A coin toss decides who moves first, and each board is laid out a little differently.
+A run is nine duels across three lands: Russetwood, Lanternmire and Cloudstair. Every third duel is a boss who bends a rule. A coin toss decides who moves first, and each board is laid out a little differently.
 
 Familiars and pit runes last the whole run. Spells are used once and do not cost your turn. A Phoenix Feather lets you fight a lost duel again.
 
@@ -66,6 +67,12 @@ class TitleScreen extends StatelessWidget {
                   if (c.hasSave) ...[
                     InkButton('Continue your run',
                         fontSize: 21, onTap: c.continueRun),
+                    if (c.savedCaption != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6, top: 2),
+                        child:
+                            Text(c.savedCaption!, style: ink(13, italic: true)),
+                      ),
                     const SizedBox(height: 10),
                   ],
                   Row(children: [
@@ -129,9 +136,10 @@ class _OfferCard extends StatelessWidget {
           child: Column(
             children: [
               icon,
-              FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(name, style: ink(18), maxLines: 1)),
+              Text(name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: ink(16, height: 1.05)),
               const SizedBox(height: 2),
               Expanded(
                 child: Text(text,
@@ -208,6 +216,7 @@ class _DuelScreenState extends State<DuelScreen> {
     return Paper(
       child: Stack(
         children: [
+          if (!c.inTutorial) Positioned.fill(child: BiomeTint(c.run.act)),
           Column(
             children: [
               if (c.inLesson)
@@ -295,10 +304,12 @@ class _DuelScreenState extends State<DuelScreen> {
                               color: Pal.sky, fontSize: 14, onTap: c.toTitle)
                         else ...[
                           Text(
-                              'Act ${c.run.act + 1}\n'
+                              '${biomeNames[c.run.act]}\n'
                               '${c.run.rivalIndex + 1} of $runLength',
                               textAlign: TextAlign.center,
-                              style: ink(13, height: 1.05)),
+                              style: ink(13,
+                                  height: 1.05,
+                                  color: biomeLooks[c.run.act].ink)),
                           const SizedBox(width: 6),
                           _MenuButton(c),
                         ],
@@ -556,7 +567,7 @@ class ShopScreen extends StatelessWidget {
                                     text: familiarOf(shop.familiarOffers[i]!)
                                         .text,
                                     button:
-                                        '${familiarOf(shop.familiarOffers[i]!).price} gold',
+                                        '${familiarOf(shop.familiarOffers[i]!).price}g',
                                     onTap: run.canBuyFamiliar(i)
                                         ? () => c
                                             .shopAction((r) => r.buyFamiliar(i))
@@ -570,8 +581,7 @@ class ShopScreen extends StatelessWidget {
                                   icon: RuneIcon(shop.runeOffer!, size: 52),
                                   name: runeOf(shop.runeOffer!).name,
                                   text: runeOf(shop.runeOffer!).text,
-                                  button:
-                                      '${runeOf(shop.runeOffer!).price} gold',
+                                  button: '${runeOf(shop.runeOffer!).price}g',
                                   onTap: run.canBuyRune
                                       ? () => _carve(context, c)
                                       : null,
@@ -587,7 +597,7 @@ class ShopScreen extends StatelessWidget {
                                     name: spellOf(shop.spellOffers[i]!).name,
                                     text: spellOf(shop.spellOffers[i]!).text,
                                     button:
-                                        '${spellOf(shop.spellOffers[i]!).price} gold',
+                                        '${spellOf(shop.spellOffers[i]!).price}g',
                                     onTap: run.canBuySpell(i)
                                         ? () =>
                                             c.shopAction((r) => r.buySpell(i))
@@ -678,6 +688,10 @@ class ShopScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    Row(children: [
+                      MiniTrail(run),
+                    ]),
+                    const SizedBox(height: 3),
                     Row(
                       children: [
                         WizardPortrait(Pal.rivalRobes[next.hue], next.hue + 5,
@@ -685,7 +699,7 @@ class ShopScreen extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                              '${next.boss ? 'Next, the boss' : 'Next'}: '
+                              '${next.boss ? 'Next, the boss' : (run.rivalIndex + 1) % duelsPerAct == 0 ? 'Onward to ${biomeNames[(run.rivalIndex + 1) ~/ duelsPerAct]}' : 'Next'}: '
                               '${next.name} ${next.title}\n'
                               '${next.hp} health'
                               '${next.twists.isEmpty ? '' : ' · ${next.twists.map((t) => twistName[t]).join(' · ')}'}',
@@ -733,16 +747,24 @@ class EndScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: SizedBox(
+                    height: 88,
+                    child: TrailStrip(c.run, fallen: !won, allDone: won)),
+              ),
               WizardPortrait(won ? Pal.teal : Pal.rivalRobes[rival.hue],
                   won ? 2 : rival.hue + 5,
-                  size: 110),
+                  size: 64),
               Text(won ? 'The tower is yours' : 'Outplayed',
                   style: ink(44, height: 1.1, title: true)),
               Text(
                   won
-                      ? 'All $runLength rivals have yielded on '
-                          '${difficulties[c.run.difficulty].name}.'
-                      : '${rival.name} ${rival.title} wins duel '
+                      ? 'All $runLength rivals have yielded: the '
+                          '${difficulties[c.run.difficulty].name} journey is '
+                          'done.'
+                      : '${rival.name} stopped you in '
+                          '${biomeNames[c.run.act]}, duel '
                           '${c.run.rivalIndex + 1} of $runLength.',
                   style: ink(18, italic: true)),
               if (won && c.newlyUnlocked != null)
@@ -798,19 +820,20 @@ class IntroScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 10),
         child: Column(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < runLength; i++) ...[
-                  if (i > 0 && i % duelsPerAct == 0) const SizedBox(width: 14),
-                  _Pip(
-                      boss: run.rivalAt(i).boss,
-                      done: i < run.rivalIndex,
-                      now: i == run.rivalIndex),
+            SizedBox(
+              height:
+                  (MediaQuery.sizeOf(context).height * 0.26).clamp(88.0, 110.0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                      child: TrailStrip(run,
+                          key: ValueKey('trail${run.rivalIndex}'),
+                          walkFrom: c.walkFrom)),
+                  const SizedBox(width: 8),
+                  _MenuButton(c),
                 ],
-                const SizedBox(width: 14),
-                _MenuButton(c),
-              ],
+              ),
             ),
             Expanded(
               child: Row(
@@ -837,9 +860,8 @@ class IntroScreen extends StatelessWidget {
                                 rival.boss
                                     ? (run.lastRival
                                         ? 'The final duel'
-                                        : 'Boss of act ${run.act + 1}')
-                                    : 'Act ${run.act + 1}  ·  duel '
-                                        '${run.rivalIndex + 1} of $runLength',
+                                        : '${biomeNames[run.act]}  ·  the boss')
+                                    : journeyCaption(run),
                                 style: ink(16,
                                     italic: true,
                                     color: rival.boss ? red : Pal.ink)),
@@ -848,6 +870,11 @@ class IntroScreen extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text('${rival.hp} health against your ${run.maxHp}',
                                 style: ink(17)),
+                            if (run.rivalIndex % duelsPerAct == 0)
+                              Text(biomeFlavour[run.act],
+                                  style: ink(15,
+                                      italic: true,
+                                      color: biomeLooks[run.act].ink)),
                             const SizedBox(height: 4),
                             if (rival.twists.isEmpty)
                               Text('No special tricks.',
@@ -883,33 +910,6 @@ class IntroScreen extends StatelessWidget {
   }
 }
 
-class _Pip extends StatelessWidget {
-  const _Pip({required this.boss, required this.done, required this.now});
-  final bool boss, done, now;
-  @override
-  Widget build(BuildContext context) {
-    final size = boss ? 22.0 : 15.0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: done
-              ? Pal.teal
-              : now
-                  ? Pal.gold
-                  : Pal.paper,
-          border: Border.all(
-              color: boss ? darken(Pal.blood, 0.2) : Pal.ink,
-              width: now ? 2.4 : 1.2),
-        ),
-      ),
-    );
-  }
-}
-
 /// Choose one of three boons after a boss falls.
 class BoonScreen extends StatelessWidget {
   const BoonScreen(this.c, {super.key});
@@ -922,6 +922,8 @@ class BoonScreen extends StatelessWidget {
             children: [
               Text('The boss leaves a boon behind',
                   style: ink(28, title: true)),
+              Text('You leave ${biomeNames[c.run.act]} behind.',
+                  style: ink(14, italic: true)),
               const SizedBox(height: 6),
               Expanded(
                 child: Row(
@@ -976,8 +978,8 @@ class _MenuButton extends StatelessWidget {
                               children: [
                                 Text('Paused', style: ink(26, title: true)),
                                 Text(
-                                    '${difficulties[c.run.difficulty].name}  ·  '
-                                    'duel ${c.run.rivalIndex + 1} of $runLength',
+                                    '${difficulties[c.run.difficulty].name} rivals  ·  '
+                                    '${journeyCaption(c.run)}',
                                     style: ink(14, italic: true)),
                                 const SizedBox(height: 8),
                                 InkButton('Back to the game',

@@ -91,7 +91,8 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('the title screen has sound and vibration switches', (tester) async {
+  testWidgets('the title screen has sound and vibration switches',
+      (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);

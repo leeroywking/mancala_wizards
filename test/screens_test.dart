@@ -397,7 +397,7 @@ void main() {
             of: find.text(runeOf(rune).name),
             matching: find.byWidgetPredicate(
                 (w) => w.runtimeType.toString() == '_OfferCard')),
-        matching: find.textContaining('gold')));
+        matching: find.text('${runeOf(rune).price}g')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('carve3')));
     await tester.pump();

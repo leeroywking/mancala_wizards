@@ -393,6 +393,37 @@ void main() {
     }
   });
 
+  test('each act meets the wizards of its own land', () {
+    final seen = <String>{};
+    for (var seed = 0; seed < 60; seed++) {
+      final r = RunState(Random(seed), 2);
+      for (var i = 0; i < runLength; i++) {
+        final x = r.ladder[i];
+        seen.add(x.name);
+        final sheet = [...regulars, ...bosses, finalBoss]
+            .singleWhere((s) => s.name == x.name);
+        expect(sheet.biome, i ~/ duelsPerAct, reason: x.name);
+        expect(x.title, sheet.title);
+      }
+    }
+    // Everyone on the roster turns up sooner or later.
+    expect(seen.length, regulars.length + bosses.length + 1);
+  });
+
+  test('a run saved before the lands keeps its old rivals', () {
+    final r = RunState(Random(9), 3)
+      ..rivalIndex = 5
+      ..attempt = 1;
+    final old = r.toJson()..remove('ladder');
+    final back = RunState.fromJson(old);
+    final was =
+        buildLadderV1(Random(r.seed), difficulties[3], standardRules.rivalHp);
+    expect(
+        [for (final x in back.ladder) x.name], [for (final x in was) x.name]);
+    expect(back.rivalIndex, 5);
+    expect(back.attempt, 1);
+  });
+
   test('boons, tonics and feathers', () {
     final r = RunState(Random(1), 2)..gold = 20;
     expect(r.feathers, 1);

@@ -30,14 +30,41 @@ class Shop {
         ..rerollCost = j['reroll'];
 }
 
-/// Build the nine rivals of a run: each act is two ordinary wizards and a
-/// boss. Who turns up, and which twists they carry, is drawn from [rng].
-List<Rival> buildLadder(Random rng, Difficulty d, [double hpScale = 1]) {
-  final pool = regulars.toList()..shuffle(rng);
-  final bossPool = bosses.toList()..shuffle(rng);
+/// Build the nine rivals of a run: each act crosses one land and meets
+/// two of its ordinary wizards and then a boss. Who turns up, and which
+/// twists they carry, is drawn from [rng].
+List<Rival> buildLadder(Random rng, Difficulty d, [double hpScale = 1]) =>
+    _ladder(rng, d, hpScale, (act) {
+      final pool = regulars.where((s) => s.biome == act).toList()..shuffle(rng);
+      final lair = bosses.where((s) => s.biome == act).toList();
+      return [
+        pool[0],
+        pool[1],
+        lair.isEmpty ? finalBoss : lair[rng.nextInt(lair.length)]
+      ];
+    });
+
+/// The ladder as built before the lands existed, for older saved runs.
+List<Rival> buildLadderV1(Random rng, Difficulty d, [double hpScale = 1]) {
+  final pool = regularsV1.toList()..shuffle(rng);
+  final bossPool = bossesV1.toList()..shuffle(rng);
+  return _ladder(
+      rng,
+      d,
+      hpScale,
+      (act) => [
+            pool[act * 2],
+            pool[act * 2 + 1],
+            act == acts - 1 ? finalBoss : bossPool[act]
+          ]);
+}
+
+List<Rival> _ladder(Random rng, Difficulty d, double hpScale,
+    List<Sheet> Function(int act) cast) {
   final out = <Rival>[];
   for (var act = 0; act < acts; act++) {
-    final boss = act == acts - 1 ? finalBoss : bossPool[act];
+    final sheets = cast(act);
+    final boss = sheets.last;
     // One ordinary rival carries a twist in act 2, both in act 3.
     final twisted = act == 0
         ? const <int>[]
@@ -47,7 +74,7 @@ List<Rival> buildLadder(Random rng, Difficulty d, [double hpScale = 1]) {
     for (var k = 0; k < duelsPerAct; k++) {
       final seat = act * duelsPerAct + k;
       final isBoss = k == duelsPerAct - 1;
-      final sheet = isBoss ? boss : pool[act * 2 + k];
+      final sheet = sheets[k];
       var twists = sheet.twists;
       if (!isBoss && twisted.contains(k)) {
         final options =
@@ -100,7 +127,7 @@ class RunState {
   final int difficulty;
 
   final Rules rules;
-  late final List<Rival> ladder;
+  late List<Rival> ladder;
 
   RunState(
       [Random? rng, this.difficulty = 1, this.rules = standardRules, int? seed])
@@ -272,7 +299,8 @@ class RunState {
   }
 
   Map<String, dynamic> toJson() => {
-        'v': 1,
+        'v': 2,
+        'ladder': [for (final r in ladder) r.toJson()],
         'seed': seed,
         'difficulty': difficulty,
         'gold': gold,
@@ -290,7 +318,8 @@ class RunState {
         'shop': shop?.toJson(),
       };
 
-  /// Rebuild a saved run. The ladder comes back from the seed.
+  /// Rebuild a saved run. Saves from before the lands carry no ladder:
+  /// theirs comes back from the seed, the way it was built then.
   factory RunState.fromJson(Map<String, dynamic> j) {
     final r = RunState(null, j['difficulty'], standardRules, j['seed'])
       ..gold = j['gold']
@@ -311,6 +340,19 @@ class RunState {
       r.boonOffer = [for (final b in j['boonOffer']) BoonId.values.byName(b)];
     }
     if (j['shop'] != null) r.shop = Shop.fromJson(j['shop']);
+    final at = r.rivalIndex;
+    if (j['ladder'] != null) {
+      r.ladder = [for (final x in j['ladder']) Rival.fromJson(x)];
+    } else {
+      final tries = r.attempt;
+      r.rivalIndex = 0;
+      r.attempt = 0;
+      r._stage(0);
+      r.ladder =
+          buildLadderV1(r.rng, difficulties[r.difficulty], r.rules.rivalHp);
+      r.rivalIndex = at;
+      r.attempt = tries;
+    }
     return r;
   }
 }
