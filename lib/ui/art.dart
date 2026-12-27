@@ -41,7 +41,7 @@ class Art {
     'spell_mirror.png',
     'rune_power.png',
     'rune_plenty.png',
-    'rune_deep.png',
+    'rune_ward.png',
   ];
 
   static const stoneKeys = [

@@ -63,6 +63,7 @@ class TitleScreen extends StatelessWidget {
                         onTap: () => showInfo(context,
                             icon: const SizedBox.shrink(),
                             name: 'How to play',
+                            maxWidth: 620,
                             text: _rules.trim())),
                   ]),
                 ],
@@ -179,23 +180,47 @@ class _DuelScreenState extends State<DuelScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     children: [
-                      WizardPortrait(Pal.rivalRobes[rival.hue], rival.hue + 5,
-                          size: 58),
-                      const SizedBox(width: 6),
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(rival.name, style: ink(18, height: 1)),
-                          Text(
-                              rival.twist == Twist.none
-                                  ? rival.title
-                                  : twistText[rival.twist]!,
-                              style: ink(13, italic: true)),
-                        ],
+                      Flexible(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => showInfo(context,
+                              icon: WizardPortrait(
+                                  Pal.rivalRobes[rival.hue], rival.hue + 5),
+                              name: '${rival.name} ${rival.title}',
+                              text: rival.twist == Twist.none
+                                  ? 'No special tricks. A fair first duel.'
+                                  : twistText[rival.twist]!),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              WizardPortrait(
+                                  Pal.rivalRobes[rival.hue], rival.hue + 5,
+                                  size: 58),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(rival.name, style: ink(18, height: 1)),
+                                    Text(
+                                        rival.twist == Twist.none
+                                            ? rival.title
+                                            : twistText[rival.twist]!
+                                                .split(':')
+                                                .first,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ink(13, italic: true)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 10),
-                      SizedBox(width: 150, child: HpBar(v.hp[1], d.maxHp[1])),
+                      SizedBox(width: 130, child: HpBar(v.hp[1], d.maxHp[1])),
                       const SizedBox(width: 6),
                       MultBadge(yourTurn ? d.baseMult[1] + v.storm : v.mult),
                       const SizedBox(width: 12),

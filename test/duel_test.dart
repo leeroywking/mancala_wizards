@@ -125,7 +125,7 @@ void main() {
     expect(b.hp[0], 40 - 12);
   });
 
-  test('runes: power, plenty, deep', () {
+  test('runes: power, plenty, ward', () {
     List<RuneId?> at2(RuneId r) => [null, null, r, null, null, null];
     DuelState with_(RuneId r) => DuelState(
         playerHp: 40,
@@ -137,12 +137,28 @@ void main() {
     expect(p.currentMult(), 3);
     final g = with_(RuneId.plenty)..play(2);
     expect(g.board.count(0, 2), 1);
-    final deep = DuelState(
+    // Plenty beside the store must not allow an endless chain.
+    final loop = DuelState(
         playerHp: 40,
         rival: dummy,
         familiars: const [],
-        runes: at2(RuneId.deep));
-    expect(deep.board.count(0, 2), 7);
+        runes: [null, null, null, null, null, RuneId.plenty],
+        board: Board.fromCounts([4, 4, 4, 4, 4, 1], [4, 4, 4, 4, 4, 4]));
+    loop.play(5);
+    expect(loop.board.count(0, 5), 1);
+    loop.play(5);
+    expect(loop.board.count(0, 5), 0);
+    // A warded pit cannot be captured by the rival.
+    final w = DuelState(
+        playerHp: 40,
+        rival: dummy,
+        familiars: const [],
+        runes: [null, null, null, null, RuneId.ward, null],
+        board: Board.fromCounts([4, 4, 4, 4, 5, 4], [1, 0, 4, 4, 4, 4]));
+    w.current = 1;
+    w.play(0);
+    expect(w.hp[0], 40);
+    expect(w.board.count(0, 4), 5);
   });
 
   test('spells', () {

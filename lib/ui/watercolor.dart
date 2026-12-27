@@ -272,5 +272,5 @@ const spellColors = <SpellId, Color>{
 const runeColors = <RuneId, Color>{
   RuneId.power: Pal.blood,
   RuneId.plenty: Color(0xFF6E9A5B),
-  RuneId.deep: Color(0xFF5B7DB1),
+  RuneId.ward: Color(0xFF5B7DB1),
 };

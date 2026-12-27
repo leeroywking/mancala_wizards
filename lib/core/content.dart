@@ -56,7 +56,7 @@ const spells = <SpellId, Spell>{
 };
 
 /// Runes are carved into one of your six pits and stay for the whole run.
-enum RuneId { power, plenty, deep }
+enum RuneId { power, plenty, ward }
 
 class Rune {
   final RuneId id;
@@ -70,9 +70,9 @@ const runes = <RuneId, Rune>{
   RuneId.power: Rune(RuneId.power, 'Rune of Power',
       'Sowing from this pit adds +1 mult for the turn.', 5),
   RuneId.plenty: Rune(RuneId.plenty, 'Rune of Plenty',
-      'After you sow from this pit, a new stone grows in it.', 5),
-  RuneId.deep: Rune(RuneId.deep, 'Deep Rune',
-      'This pit starts every board with 3 extra stones.', 4),
+      'Once a turn, after you sow from this pit, a new stone grows in it.', 5),
+  RuneId.ward: Rune(
+      RuneId.ward, 'Warding Rune', 'Stones in this pit cannot be captured.', 4),
 };
 
 /// A rival's signature rule.
@@ -100,11 +100,11 @@ class Rival {
 
 const rivals = <Rival>[
   Rival('Brindle', 'the Apprentice', 60, 1, 0, 0),
-  Rival('Morwen', 'the Hedge-witch', 110, 1, 1, 1, Twist.brambles),
-  Rival('Quillon', 'the Archmage', 180, 1, 2, 2, Twist.tempest),
+  Rival('Morwen', 'the Hedge-witch', 130, 1, 1, 1, Twist.brambles),
+  Rival('Quillon', 'the Archmage', 210, 1, 2, 2, Twist.tempest),
 ];
 
-const playerMaxHp = 60;
+const playerMaxHp = 80;
 const maxFamiliars = 4;
 const maxSpells = 3;
 

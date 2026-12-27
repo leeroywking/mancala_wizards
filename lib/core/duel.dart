@@ -71,6 +71,9 @@ class DuelState {
   int bank = 0;
   int turnBonus = 0;
 
+  /// Pits whose Rune of Plenty has already regrown a stone this turn.
+  final Set<int> plentyUsed = {};
+
   /// Times the board has been reset. Each one adds +1 mult to both sides.
   int storm = 0;
 
@@ -110,7 +113,9 @@ class DuelState {
         turnBonus = o.turnBonus,
         storm = o.storm,
         bonusGold = o.bonusGold,
-        winner = o.winner;
+        winner = o.winner {
+    plentyUsed.addAll(o.plentyUsed);
+  }
 
   DuelState copy() => DuelState._copy(this);
 
@@ -184,7 +189,8 @@ class DuelState {
     final extra = spot.isStore;
     if (!spot.isStore && spot.side == side && board.at(spot).length == 1) {
       final opp = Board.opposite(spot);
-      if (board.at(opp).isNotEmpty) {
+      final warded = side == 1 && runes[opp.pit] == RuneId.ward;
+      if (board.at(opp).isNotEmpty && !warded) {
         final loot = [...board.at(opp), ...board.at(spot)];
         board.at(opp).clear();
         board.at(spot).clear();
@@ -222,7 +228,8 @@ class DuelState {
       }
       chips += add;
       bank += add;
-      if (runes[pit] == RuneId.plenty) {
+      // Once per turn, or a lone stone beside the store would loop for ever.
+      if (runes[pit] == RuneId.plenty && plentyUsed.add(pit)) {
         board.pits[0][pit].add(const Stone(StoneKind.plain, 2));
         procs.add('Plenty rune');
       }
@@ -317,6 +324,7 @@ class DuelState {
     chain = 0;
     bank = 0;
     turnBonus = 0;
+    plentyUsed.clear();
   }
 
   /// A row has run dry. As in Kalah, each wizard sweeps the stones left on
@@ -363,14 +371,8 @@ class DuelState {
     }
   }
 
-  /// Apply the player's board-set effects: deep runes and the salamander.
+  /// Apply the player's board-set effects.
   void _dressBoard() {
-    for (var i = 0; i < Board.pitsPerSide; i++) {
-      if (runes[i] == RuneId.deep) {
-        board.pits[0][i]
-            .addAll(List.generate(3, (k) => Stone(StoneKind.plain, k)));
-      }
-    }
     if (!has(FamiliarId.salamander)) return;
     for (var n = 0; n < 4; n++) {
       final pit = board.pits[0][rng.nextInt(Board.pitsPerSide)];

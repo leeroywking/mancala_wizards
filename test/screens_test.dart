@@ -15,10 +15,12 @@ import 'package:mancala_wizards/ui/art.dart';
 
 final outDir = Platform.environment['SHOT_DIR'];
 
-Future<void> shot(WidgetTester tester, GlobalKey key, String name) async {
+Future<void> shot(WidgetTester tester, GlobalKey? key, String name) async {
   if (outDir == null) return;
   await tester.runAsync(() async {
-    final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final b = (key == null
+        ? tester.renderObject(find.byKey(const ValueKey('root')))
+        : key.currentContext!.findRenderObject()!) as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 2);
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
     File('$outDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
@@ -131,8 +133,10 @@ void main() {
     tester.view.physicalSize = const Size(1280, 720); // 640 x 360 dp
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+    await tester.runAsync(Art.load);
     final c = RunController(rng: Random(9), speed: 0);
-    await tester.pumpWidget(MancalaWizardsApp(c));
+    await tester.pumpWidget(RepaintBoundary(
+        key: const ValueKey('root'), child: MancalaWizardsApp(c)));
     c.newRun();
     c.run.familiars.addAll([FamiliarId.owl, FamiliarId.toad, FamiliarId.fox]);
     c.run.spellBook.addAll([SpellId.kindle, SpellId.mend, SpellId.gust]);
@@ -164,6 +168,60 @@ void main() {
     expect(c.duel!.board.count(0, 0), 6);
     expect(c.run.spellBook, [SpellId.gust]);
     expect(c.duel!.current, 0);
+
+    // Rules dialog fits and scrolls on a small screen.
+    c.toTitle();
+    await tester.pump();
+    await tester.tap(find.text('How to play'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Close'), findsOneWidget);
+    expect(tester.getRect(find.text('Close')).bottom, lessThan(360));
+    await shot(tester, null, '9_rules_small');
+    await tester.tap(find.text('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Duel 2: a rival with a twist, on the small screen.
+    c.newRun();
+    c.run.familiars.addAll([FamiliarId.owl, FamiliarId.toad, FamiliarId.fox]);
+    c.run.spellBook.addAll([SpellId.kindle, SpellId.mend, SpellId.gust]);
+    c.run.rivalIndex = 1;
+    c.pickFamiliar(FamiliarId.moth);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Brambles'), findsOneWidget);
+    await shot(tester, null, '9_duel2_small');
+
+    // Buy a rune through the shop: tap its price, then pit 4.
+    c.run.gold = 20;
+    c.toShop();
+    await tester.pump();
+    final rune = c.run.shop!.runeOffer!;
+    await tester.tap(find.text(runeOf(rune).name));
+    await tester.pump();
+    await tester.tap(find
+        .ancestor(
+            of: find.text(runeOf(rune).name),
+            matching: find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_OfferCard'))
+        .first);
+    await tester.pump();
+    await tester.tap(find.descendant(
+        of: find.ancestor(
+            of: find.text(runeOf(rune).name),
+            matching: find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_OfferCard')),
+        matching: find.textContaining('gold')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('carve3')));
+    await tester.pump();
+    expect(c.run.runes[3], rune);
+    expect(tester.takeException(), isNull);
+    await shot(tester, null, '9_shop_small');
 
     // Shop and pick screens at this size too.
     c.run.gold = 20;

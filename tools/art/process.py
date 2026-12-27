@@ -61,12 +61,30 @@ def square(im):
 SIZES = {"wiz": 360, "fam": 256, "stone": 112, "spell": 192, "rune": 160, "coin": 96, "pit": 288, "store": 560}
 
 
+def recolour(im, hue, sat=1.0, val=1.0):
+    """Shift every pixel's hue to [hue] (0..255), keeping light and shade."""
+    a = im.getchannel("A")
+    h, s, v = im.convert("RGB").convert("HSV").split()
+    h = h.point(lambda _: hue)
+    s = s.point(lambda x: min(255, int(x * sat)))
+    v = v.point(lambda x: min(255, int(x * val)))
+    out = Image.merge("HSV", (h, s, v)).convert("RGB")
+    out.putalpha(a)
+    return out
+
+
+# The other glass stones are recoloured copies of the blue one so the set matches.
+TINTS = {"green": (95, 0.75, 1.0), "rose": (240, 0.7, 1.12), "amber": (28, 0.95, 1.15), "plum": (200, 0.75, 1.05)}
+
+
 def main():
     raw, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     for f in sorted(raw.glob("*.png")):
         k = f.stem
         im = Image.open(f)
+        if k == "spell_gust":
+            im = im.crop((0, 0, im.width, int(im.height * 0.586)))  # a stray figure sits below the wind
         if k in ("wood", "paper"):
             # Crop off the unpainted margin; deepen the wood so bowls stand out.
             w, h = im.size
@@ -79,11 +97,17 @@ def main():
             im.convert("RGB").resize((900, 900), Image.LANCZOS).save(out / "title.jpg", quality=88)
         else:
             kind = k.split("_")[0]
+            if k in ("stone_" + t for t in TINTS):
+                continue  # made from the blue stone below
             # Pale glass stones have faint outlines: seal harder so they stay solid.
             c = trim(cutout(im, seal=45) if kind in ("stone", "coin") else cutout(im))
             if kind not in ("store",):
                 c = square(c)
             fit(c, SIZES[kind]).save(out / f"{k}.png", optimize=True)
+        if k == "stone_blue":
+            blue = Image.open(out / "stone_blue.png")
+            for name, (hue, sat, val) in TINTS.items():
+                recolour(blue, hue, sat, val).save(out / f"stone_{name}.png", optimize=True)
         print(k)
 
 

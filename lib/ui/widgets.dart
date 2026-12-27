@@ -309,43 +309,60 @@ Future<void> showInfo(BuildContext context,
     {required Widget icon,
     required String name,
     required String text,
+    double maxWidth = 380,
     String? actionLabel,
     VoidCallback? onAction}) {
+  final scroll = ScrollController();
   return showDialog<void>(
     context: context,
     barrierColor: Pal.ink.withValues(alpha: 0.35),
-    builder: (ctx) => Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: WashCard(
-          color: Pal.paper,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(children: [
-                icon,
-                const SizedBox(width: 10),
-                Expanded(child: Text(name, style: ink(22))),
-              ]),
-              const SizedBox(height: 8),
-              Text(text, style: ink(16, height: 1.25)),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+    builder: (ctx) => SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: WashCard(
+              color: Pal.paper,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (actionLabel != null) ...[
-                    InkButton(actionLabel, color: Pal.blood, onTap: () {
-                      Navigator.of(ctx).pop();
-                      onAction?.call();
-                    }),
+                  Row(children: [
+                    icon,
                     const SizedBox(width: 10),
-                  ],
-                  InkButton('Close',
-                      color: Pal.sky, onTap: () => Navigator.of(ctx).pop()),
+                    Expanded(child: Text(name, style: ink(22))),
+                  ]),
+                  const SizedBox(height: 6),
+                  Flexible(
+                    child: Scrollbar(
+                      controller: scroll,
+                      thumbVisibility: true,
+                      child: SingleChildScrollView(
+                        controller: scroll,
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Text(text, style: ink(16, height: 1.25)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (actionLabel != null) ...[
+                        InkButton(actionLabel, color: Pal.blood, onTap: () {
+                          Navigator.of(ctx).pop();
+                          onAction?.call();
+                        }),
+                        const SizedBox(width: 10),
+                      ],
+                      InkButton('Close',
+                          color: Pal.sky, onTap: () => Navigator.of(ctx).pop()),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
