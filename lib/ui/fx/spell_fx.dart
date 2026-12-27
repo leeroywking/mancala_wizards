@@ -12,8 +12,20 @@ import 'dart:math';
 import 'dart:ui';
 
 import '../watercolor.dart';
+import 'juice.dart';
 
-enum _Kind { bloom, speck, star, orbit, swirl, ribbon, bolt }
+enum _Kind {
+  bloom,
+  speck,
+  star,
+  orbit,
+  swirl,
+  ribbon,
+  bolt,
+  ring,
+  splat,
+  gather
+}
 
 class _P {
   _Kind kind = _Kind.bloom;
@@ -23,6 +35,7 @@ class _P {
   double size = 1, seed = 0;
   double draw = 0.14; // ribbons: seconds to paint the stroke on
   bool accel = false; // ribbons: follow a bolt's gathering pace
+  double gain = 1; // blooms: how much pigment
   Color color = Pal.gold;
 }
 
@@ -49,7 +62,7 @@ class SpellFx {
     _star.close();
   }
 
-  static const _cap = 200;
+  static const _cap = 280;
   final _pool = List.generate(_cap, (_) => _P(), growable: false);
   int _next = 0;
   int _liveCount = 0;
@@ -71,6 +84,7 @@ class SpellFx {
 
   // Board shake after a heavy strike lands.
   double _shakeIn = -1, _shakeT = 0, _shakeAmp = 0;
+  double _shakeLife = 0.38, _shakeRate = 46, _shakeDip = 0;
 
   // Storm.
   double _stormPulse = 0;
@@ -104,7 +118,7 @@ class SpellFx {
     _liveCount = n;
     if (_shakeIn >= 0) {
       _shakeIn -= dt;
-      if (_shakeIn < 0) _shakeT = 0.38;
+      if (_shakeIn < 0) _shakeT = _shakeLife;
     } else if (_shakeT > 0) {
       _shakeT = max(0, _shakeT - dt);
     }
@@ -115,9 +129,29 @@ class SpellFx {
   /// A few pixels of settle after a big hit; zero almost always.
   Offset get shake {
     if (_shakeT <= 0 || _shakeIn >= 0) return Offset.zero;
-    final k = _shakeT / 0.38;
+    final k = _shakeT / _shakeLife;
     final a = _shakeAmp * k * k;
-    return Offset(sin(_time * 46) * a, cos(_time * 39) * a * 0.7);
+    // A deep one also sinks the board away from the blow and lets it rise.
+    final dip = _shakeDip * _shakeAmp * k * k * sin(pi * k);
+    return Offset(sin(_time * _shakeRate) * a,
+        cos(_time * _shakeRate * 0.85) * a * 0.7 + dip);
+  }
+
+  /// How deep the shake now pending or under way goes at its deepest, in
+  /// pixels. Zero when the board is still.
+  double get shakeDepth => _shakeIn >= 0 || _shakeT > 0 ? _shakeAmp : 0;
+
+  /// Settle the board [after] seconds from now. A deeper shake is also a
+  /// slower and longer one; a shallower one never cuts a deeper one short.
+  void _thump(double after, double amp, {double dip = 0}) {
+    if (shakeDepth > amp) return;
+    final k = ((amp - 1.2) / 6).clamp(0.0, 1.0);
+    _shakeIn = after;
+    _shakeT = 0;
+    _shakeAmp = amp;
+    _shakeLife = 0.38 + 0.24 * k;
+    _shakeRate = 46 - 16 * k;
+    _shakeDip = dip;
   }
 
   _P _spawn(_Kind kind, double life, Color color,
@@ -131,6 +165,7 @@ class SpellFx {
       ..life = life
       ..color = color
       ..size = size
+      ..gain = 1
       ..seed = _rng.nextDouble() * 2 * pi;
     return p;
   }
@@ -143,10 +178,52 @@ class SpellFx {
   // ---------------------------------------------------------------- triggers
 
   void bloom(Offset at, Color color, double size,
-      {double delay = 0, double life = 0.7}) {
+      {double delay = 0, double life = 0.7, double gain = 1}) {
     _spawn(_Kind.bloom, life, color, delay: delay, size: size)
+      ..gain = gain
       ..ax = at.dx
       ..ay = at.dy;
+  }
+
+  /// A wet ring spreading through the paper to [size] across.
+  void ripple(Offset at, Color color, double size,
+      {double delay = 0, double life = 0.8}) {
+    _spawn(_Kind.ring, life, color, delay: delay, size: size)
+      ..ax = at.dx
+      ..ay = at.dy;
+  }
+
+  /// Drops of ink flung from [at] that land, soak in and dry. They fall
+  /// within [spread], pushed along [push].
+  void splash(Offset at, Color color, int count,
+      {double spread = 40, double delay = 0, Offset? push, double size = 5}) {
+    for (var i = 0; i < count; i++) {
+      final a = _rng.nextDouble() * 2 * pi;
+      final d = spread * (0.35 + 0.65 * _rng.nextDouble());
+      _spawn(_Kind.splat, 1.3 + _rng.nextDouble() * 0.7, color,
+          delay: delay + i * 0.012,
+          size: size * (0.6 + 0.8 * _rng.nextDouble()))
+        ..ax = at.dx
+        ..ay = at.dy
+        ..bx = at.dx + cos(a) * d + (push?.dx ?? 0)
+        ..by = at.dy + sin(a) * d * 0.7 + (push?.dy ?? 0)
+        ..cy = d * 0.35;
+    }
+  }
+
+  /// Motes drawn in to [at] from [radius] away, arriving [life] from now.
+  void gather(Offset at, Color color, int count, double radius,
+      {double life = 0.3, double delay = 0}) {
+    for (var i = 0; i < count; i++) {
+      final a = i / count * 2 * pi + _rng.nextDouble() * 0.5;
+      final d = radius * (0.75 + 0.5 * _rng.nextDouble());
+      _spawn(_Kind.gather, life, color,
+          delay: delay, size: 2.4 + _rng.nextDouble() * 1.6)
+        ..ax = at.dx + cos(a) * d
+        ..ay = at.dy + sin(a) * d * 0.85
+        ..bx = at.dx
+        ..by = at.dy;
+    }
   }
 
   void specks(Offset at, Color color, int count,
@@ -213,35 +290,66 @@ class SpellFx {
     }
   }
 
-  /// Stones pulled out of two facing pits and spiralled home.
-  void capture(Offset landed, Offset taken, Offset store, int side, int count,
+  /// Stones pulled out of two facing pits and spiralled home. Everything
+  /// grows with the size of the [haul]; a fine haul or better also splashes
+  /// ink round the emptied pit and settles the board when it comes home.
+  void capture(Offset landed, Offset taken, Offset store, int side, Haul haul,
       double pitR) {
     final col = sideColor(side);
-    bloom(taken, lighten(col, 0.1), pitR * 1.5, life: 0.8);
-    bloom(landed, lighten(col, 0.3), pitR * 1.1, life: 0.6);
-    _spawn(_Kind.ribbon, 0.95, col, size: max(5, pitR * 0.26))
-      ..draw = 0.5
-      ..accel = false
-      ..ax = taken.dx
-      ..ay = taken.dy
-      ..bx = store.dx
-      ..by = store.dy
-      ..cx = (taken.dx + store.dx) / 2
-      ..cy = (taken.dy + store.dy) / 2 - pitR * 0.5;
-    final n = (4 + count).clamp(5, 12);
+    final h = haul.heft;
+    final big = haul.tier != HaulTier.plain;
+    final trove = haul.tier == HaulTier.trove;
+    bloom(taken, lighten(col, 0.1), pitR * (1.5 + 0.9 * h), life: 0.8);
+    bloom(landed, lighten(col, 0.3), pitR * (1.1 + 0.4 * h), life: 0.6);
+    final wide = max(5.0, pitR * 0.26) * (1 + 0.9 * h);
+    for (var i = 0; i < (big ? 2 : 1); i++) {
+      // A second stroke, bowed the other way, for a fine haul.
+      _spawn(_Kind.ribbon, 0.95, i == 0 ? col : Pal.gold,
+          delay: i * 0.08, size: wide * (i == 0 ? 1 : 0.6))
+        ..draw = 0.5
+        ..accel = false
+        ..ax = taken.dx
+        ..ay = taken.dy
+        ..bx = store.dx
+        ..by = store.dy
+        ..cx = (taken.dx + store.dx) / 2
+        ..cy = (taken.dy + store.dy) / 2 + pitR * (i == 0 ? -0.5 : 1.1);
+    }
+    final n = (4 + haul.stones).clamp(5, 22);
+    final step = min(0.035, 0.5 / n);
     for (var i = 0; i < n; i++) {
       final src = i.isEven ? taken : landed;
       _spawn(_Kind.swirl, 0.62 + _rng.nextDouble() * 0.2,
           i % 3 == 0 ? Pal.gold : lighten(col, 0.35),
-          delay: i * 0.035, size: 3.2 + _rng.nextDouble() * 2)
+          delay: i * step, size: 3.2 + 1.6 * h + _rng.nextDouble() * 2)
         ..ax = src.dx
         ..ay = src.dy
         ..bx = store.dx
         ..by = store.dy
-        ..cx = pitR * (0.7 + 0.5 * _rng.nextDouble());
+        ..cx = pitR * (0.7 + 0.5 * _rng.nextDouble()) * (1 + 0.7 * h);
     }
-    bloom(store, Pal.gold, pitR * 1.2, delay: 0.55, life: 0.6);
-    stars(store, Pal.gold, 3, spread: pitR, delay: 0.55);
+    bloom(store, Pal.gold, pitR * (1.2 + 0.8 * h), delay: 0.55, life: 0.6);
+    stars(store, Pal.gold, 3 + (h * 7).round(),
+        spread: pitR * (1 + 0.8 * h), delay: 0.55, size: 6 + 3 * h);
+    if (!big) return;
+    ripple(taken, col, pitR * (trove ? 2.3 : 1.9), life: 0.9);
+    splash(taken, lighten(col, 0.12), trove ? 9 : 6,
+        spread: pitR * (trove ? 2.1 : 1.7), delay: 0.05, size: pitR * 0.12);
+    ripple(store, Pal.gold, pitR * (trove ? 2.5 : 2.1), delay: 0.6);
+    _thump(0.62, trove ? 2.6 : 1.7);
+    if (trove) {
+      // Its own little crown of stars over the store.
+      const crown = 6;
+      for (var i = 0; i < crown; i++) {
+        _spawn(_Kind.orbit, 1.1, Pal.gold, delay: 0.55 + i * 0.03, size: 7)
+          ..ax = store.dx
+          ..ay = store.dy
+          ..bx = 3.4
+          ..cx = pitR * 1.5
+          ..cy = pitR * 2.1
+          ..seed = i / crown * 2 * pi;
+      }
+    }
   }
 
   /// A swept or scattered stone drifting from one spot to another.
@@ -255,32 +363,72 @@ class SpellFx {
       ..cx = radius;
   }
 
-  /// A slow ring of stars around a store: go again.
-  void extraTurn(Offset store, double rx, double ry) {
-    bloom(store, Pal.gold, max(rx, ry) * 0.9, life: 0.9);
-    const n = 7;
+  /// A slow ring of stars around a store: go again. Each turn further into
+  /// a [chain] the ring is fuller, bigger and warmer; from the third there
+  /// is a second ring turning the other way.
+  void extraTurn(Offset store, double rx, double ry, {int chain = 1}) {
+    final c = (chain - 1).clamp(0, 5);
+    final col = chainColor(chain);
+    bloom(store, col, max(rx, ry) * (0.9 + 0.1 * c), life: 0.9);
+    final n = 7 + 2 * c;
     for (var i = 0; i < n; i++) {
-      _spawn(_Kind.orbit, 1.25, Pal.gold, delay: i * 0.025, size: 8)
+      _spawn(_Kind.orbit, 1.25, col, delay: i * 0.025, size: 8 + 0.9 * c)
         ..ax = store.dx
         ..ay = store.dy
+        ..bx = 3.4
         ..cx = rx
         ..cy = ry
         ..seed = i / n * 2 * pi;
     }
+    if (c < 2) return;
+    final m = 3 + c;
+    for (var i = 0; i < m; i++) {
+      _spawn(_Kind.orbit, 1.25, Pal.gold, delay: 0.08 + i * 0.03, size: 6)
+        ..ax = store.dx
+        ..ay = store.dy
+        ..bx = -2.6
+        ..cx = rx * 1.3
+        ..cy = ry * 1.12
+        ..seed = i / m * 2 * pi;
+    }
+    ripple(store, col, max(rx, ry) * (1.5 + 0.12 * c));
+    stars(store, col, c, spread: max(rx, ry) * 0.9, lift: 22, size: 7);
   }
+
+  /// Gold for a first extra turn, warming toward ember as a chain builds.
+  static Color chainColor(int chain) => Color.lerp(
+      Pal.gold, Pal.ember, 0.11 * (chain - 1).clamp(0, 5).toDouble())!;
 
   /// The strike itself: a comet of pigment from the striker's store, along
   /// the rim, off toward the struck wizard's bar ([side] 0 strikes upward).
-  void strike(Offset from, int side, int dmg) {
+  /// Its weight comes from the [blow]: a heavier one gathers for longer
+  /// before it flies (and so flies faster; it always lands [strikeLandsIn]
+  /// from now), leaves a broader stroke, splashes wider and shakes deeper.
+  void strike(Offset from, int side, Blow blow) {
     final col = sideColor(side);
-    final k = min(dmg, 60) / 60.0;
+    final k = blow.show;
+    final tier = blow.tier;
+    final named = tier != StrikeTier.plain;
+    final grand = tier == StrikeTier.master || tier == StrikeTier.finale;
     final to = Offset(_w * 0.27, side == 0 ? -14 : _h + 14);
     final edge = side == 0 ? _body.top + 6 : _body.bottom - 6;
-    const flight = 0.48;
-    bloom(from, lighten(col, 0.2), 22 + 22 * k, life: 0.6);
-    stars(from, Pal.gold, 2 + (k * 3).round(), spread: 22);
+    // The hold: the pigment pools at the store, then goes all at once.
+    final hold = grand
+        ? 0.24
+        : named
+            ? 0.16
+            : 0.06;
+    final flight = strikeLandsIn - hold;
+    bloom(from, lighten(col, 0.2), 22 + 26 * k, life: 0.6 + hold);
+    stars(from, Pal.gold, 2 + (k * 3).round(), spread: 22 + 10 * k);
+    if (named) {
+      gather(from, lighten(col, 0.4), grand ? 10 : 6, 46 + 30 * k,
+          life: hold + 0.06);
+      ripple(from, col, 50 + 40 * k, delay: hold, life: 0.6);
+    }
     // The brushstroke the bolt leaves behind on the wood.
-    _spawn(_Kind.ribbon, flight + 0.75, col, delay: 0.06, size: 4 + 7 * k)
+    _spawn(_Kind.ribbon, flight + 0.75 + 0.25 * min(1, k), col,
+        delay: hold, size: 4 + 7 * k)
       ..draw = flight
       ..accel = true
       ..ax = from.dx
@@ -289,10 +437,11 @@ class SpellFx {
       ..by = to.dy
       ..cx = from.dx + (to.dx - from.dx) * (side == 0 ? 0.25 : 0.9)
       ..cy = edge;
-    for (var i = 0; i < 2; i++) {
-      // A bright head with a slower, fatter tail of wash behind it.
+    final tails = grand ? 3 : 2;
+    for (var i = 0; i < tails; i++) {
+      // A bright head with slower, fatter tails of wash behind it.
       _spawn(_Kind.bolt, flight + i * 0.07, col,
-          delay: 0.06 + i * 0.05, size: (7 + 12 * k) * (i == 0 ? 1 : 0.7))
+          delay: hold + i * 0.05, size: (7 + 10 * k) * (i == 0 ? 1 : 0.7))
         ..ax = from.dx
         ..ay = from.dy
         ..bx = to.dx
@@ -301,18 +450,32 @@ class SpellFx {
         ..cy = edge
         ..seed = i.toDouble();
     }
-    const hit = flight + 0.06;
+    const hit = strikeLandsIn;
+    final dir = side == 0 ? 1.0 : -1.0; // into the board from the struck edge
     final at = Offset(to.dx, side == 0 ? -8 : _h + 8);
-    final inward = Offset(0, side == 0 ? 22 + 18 * k : -22 - 18 * k);
-    bloom(at, col, 30 + 50 * k, delay: hit, life: 0.95);
+    final inward = Offset(0, dir * (22 + 18 * k));
+    // Broader, but thinner, so the health bar behind it still reads.
+    bloom(at, col, 30 + 46 * k,
+        delay: hit, life: 0.95 + 0.3 * min(1, k), gain: 1 - 0.3 * min(1, k));
     bloom(at, lighten(col, 0.45), 16 + 28 * k, delay: hit + 0.07, life: 0.7);
     specks(at, lighten(col, 0.3), 6 + (k * 10).round(),
         spread: 26 + 40 * k, lift: 0, delay: hit, push: inward);
-    stars(at + inward, Pal.gold, 1 + (k * 4).round(),
-        spread: 20 + 30 * k, delay: hit);
-    if (dmg >= 12) {
-      _shakeIn = hit;
-      _shakeAmp = min(4.5, 1.2 + dmg / 18);
+    stars(at + inward, Pal.gold, 1 + (k * 5).round(),
+        spread: 20 + 34 * k, delay: hit, size: 6 + 2.5 * k);
+    if (named) {
+      // Ink thrown back across the board from where it landed.
+      splash(at, lighten(col, 0.12), grand ? 10 : 5,
+          spread: 50 + 60 * k,
+          delay: hit,
+          push: Offset(0, dir * (34 + 30 * k)),
+          size: 4 + 2.5 * k);
+      ripple(at, col, 56 + 44 * k, delay: hit, life: 0.9);
+    }
+    if (grand) {
+      ripple(at, lighten(col, 0.3), 84 + 56 * k, delay: hit + 0.12, life: 1.1);
+    }
+    if (blow.damage >= 12 || k >= 0.3) {
+      _thump(hit, min(7.5, 1.2 + 4.6 * k), dip: named ? -dir * 0.6 : 0);
     }
   }
 
@@ -343,7 +506,17 @@ class SpellFx {
   /// Pigment soaking into the wood: drawn before the stones.
   void paintUnder(Canvas canvas) {
     for (final p in _pool) {
-      if (p.live && p.age >= 0 && p.kind == _Kind.bloom) _bloom(canvas, p);
+      if (!p.live || p.age < 0) continue;
+      switch (p.kind) {
+        case _Kind.bloom:
+          _bloom(canvas, p);
+        case _Kind.ring:
+          _ring(canvas, p);
+        case _Kind.splat:
+          _stain(canvas, p);
+        default:
+          break;
+      }
     }
   }
 
@@ -353,8 +526,23 @@ class SpellFx {
       if (!p.live || p.age < 0) continue;
       final t = p.age / p.life;
       switch (p.kind) {
-        case _Kind.bloom:
+        case _Kind.bloom || _Kind.ring:
           break;
+        case _Kind.splat:
+          // In the air; once it lands it is a stain under the stones.
+          final u = p.age / _splatFlight;
+          if (u < 1) {
+            final e = _easeOut(u);
+            canvas.drawCircle(
+                Offset(p.ax + (p.bx - p.ax) * e,
+                    p.ay + (p.by - p.ay) * e - p.cy * sin(pi * u)),
+                p.size * 0.55,
+                _fill..color = p.color.withValues(alpha: 0.75));
+          }
+        case _Kind.gather:
+          final e = t * t;
+          _mote(canvas, p.ax + (p.bx - p.ax) * e, p.ay + (p.by - p.ay) * e,
+              p.size * (0.6 + 0.6 * t), p.color, min(1, t * 3));
         case _Kind.speck:
           final e = _easeOut(t);
           _mote(
@@ -375,7 +563,7 @@ class SpellFx {
               sin(pi * t),
               turn: p.seed + t * 1.2);
         case _Kind.orbit:
-          final a = p.seed + _easeOut(t) * 3.4;
+          final a = p.seed + _easeOut(t) * p.bx;
           final k = sin(pi * t);
           star(canvas, p.ax + cos(a) * p.cx, p.ay + sin(a) * p.cy,
               p.size * (0.55 + 0.45 * k), p.color, min(1, k * 1.6),
@@ -413,13 +601,58 @@ class SpellFx {
     canvas.scale(r, r * 0.92);
     final path = _blobs[(p.seed * 10).floor() % _blobs.length];
     canvas.drawPath(
-        path, _fill..color = p.color.withValues(alpha: 0.42 * fade));
+        path, _fill..color = p.color.withValues(alpha: 0.42 * fade * p.gain));
     // Pigment pools at the wet edge.
     canvas.drawPath(
         path,
         _stroke
           ..strokeWidth = 1.8 / r
-          ..color = darken(p.color, 0.18).withValues(alpha: 0.55 * fade));
+          ..color =
+              darken(p.color, 0.18).withValues(alpha: 0.55 * fade * p.gain));
+    canvas.restore();
+  }
+
+  void _ring(Canvas canvas, _P p) {
+    final t = p.age / p.life;
+    final r = p.size * (0.25 + 0.75 * _easeOut(t));
+    final fade = (1 - t) * (1 - t);
+    canvas.save();
+    canvas.translate(p.ax, p.ay);
+    canvas.rotate(p.seed);
+    canvas.scale(r, r * 0.9);
+    final path = _blobs[(p.seed * 10).floor() % _blobs.length];
+    canvas.drawPath(path, _fill..color = p.color.withValues(alpha: 0.1 * fade));
+    canvas.drawPath(
+        path,
+        _stroke
+          ..strokeWidth = (5 - 3 * t) / r
+          ..color = lighten(p.color, 0.25).withValues(alpha: 0.42 * fade));
+    canvas.drawPath(
+        path,
+        _stroke
+          ..strokeWidth = 1.4 / r
+          ..color = darken(p.color, 0.2).withValues(alpha: 0.5 * fade));
+    canvas.restore();
+  }
+
+  static const _splatFlight = 0.3;
+
+  void _stain(Canvas canvas, _P p) {
+    if (p.age < _splatFlight) return;
+    final t = (p.age - _splatFlight) / (p.life - _splatFlight);
+    final r = p.size * (0.8 + 0.5 * _easeOut(min(1, t * 3)));
+    final fade = (1 - t) * min(1.0, 2 * (1 - t));
+    canvas.save();
+    canvas.translate(p.bx, p.by);
+    canvas.rotate(p.seed);
+    canvas.scale(r, r * 0.85);
+    final path = _blobs[(p.seed * 10).floor() % _blobs.length];
+    canvas.drawPath(path, _fill..color = p.color.withValues(alpha: 0.4 * fade));
+    canvas.drawPath(
+        path,
+        _stroke
+          ..strokeWidth = 1.2 / r
+          ..color = darken(p.color, 0.25).withValues(alpha: 0.6 * fade));
     canvas.restore();
   }
 
