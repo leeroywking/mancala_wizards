@@ -29,6 +29,7 @@ animation, spread over every core. `tools/sim.dart` drives it:
     dart run tools/sim.dart report      # whole runs per difficulty, with fun measures
     dart run tools/sim.dart variants    # rule variants side by side (the `Rules` class)
     dart run tools/sim.dart combos      # every familiar alone and in pairs
+    dart run tools/sim.dart builds      # whole runs by starting familiar
     dart run tools/sim.dart trace 1 2 7 # one duel, move by move, as text
 
 The AI has six levels, from Fumbler (follows the board hints, blunders 60%

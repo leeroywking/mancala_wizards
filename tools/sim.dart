@@ -4,6 +4,7 @@
 //   dart run tools/sim.dart report [runs]     whole runs per difficulty, with fun measures
 //   dart run tools/sim.dart variants [runs]   rule variants side by side
 //   dart run tools/sim.dart combos [games]    every familiar alone and in pairs
+//   dart run tools/sim.dart builds [runs]     whole runs by starting familiar
 //   dart run tools/sim.dart trace [player] [rival] [seed]   one duel, move by move
 //
 // ignore_for_file: avoid_print
@@ -182,6 +183,21 @@ Future<void> combos(int games) async {
   }
 }
 
+/// Whole runs on Adept by starting familiar: the only place run-long
+/// effects (Pack Rat's hoard, Coin Cat's gold) show up.
+Future<void> builds(int n, [List<FamiliarId>? only]) async {
+  for (final p in [1, 3]) {
+    print('As ${aiLevels[p].name} on ${difficulties[2].name}, '
+        '$n runs each: duel win rates, then whole runs won');
+    for (final f in only ?? FamiliarId.values) {
+      final s = await runBatch(2, p, n, start: f);
+      print('  ${f.name.padRight(11)}'
+          '${[for (final t in s.per) pct(t.winRate)].join(' ')}'
+          '  run ${pct(s.cleared / s.runs)}');
+    }
+  }
+}
+
 void trace(int player, int rival, int seed) {
   final rng = Random(seed);
   final r = rivals[1].tuned(rival, 1);
@@ -205,6 +221,9 @@ Future<void> main(List<String> args) async {
       await variants(arg(1, 1000));
     case 'combos':
       await combos(arg(1, 1000));
+    case 'builds':
+      await builds(arg(1, 600),
+          args.length > 2 ? [FamiliarId.values.byName(args[2])] : null);
     case 'trace':
       trace(arg(1, 1), arg(2, 2), arg(3, 1));
     default:

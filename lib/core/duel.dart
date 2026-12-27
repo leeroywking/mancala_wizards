@@ -159,7 +159,7 @@ class DuelState {
   int strikeChips([int extra = 0]) {
     final chips = bank + extra;
     return chips > 0 && current == 0 && has(FamiliarId.rat)
-        ? chips + captures
+        ? chips + captures ~/ 2
         : chips;
   }
 

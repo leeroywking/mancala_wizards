@@ -106,7 +106,7 @@ void main() {
         board: Board.fromCounts([1, 0, 4, 4, 4, 4], [4, 4, 4, 4, 5, 4]));
     d.play(0); // captures 6, now 5 captures this run
     expect(d.captures, 5);
-    expect(d.hp[1], 100 - (6 + 5));
+    expect(d.hp[1], 100 - (6 + 5 ~/ 2));
     final k = duel([0, 0, 0, 3, 2, 1], [4, 4, 4, 4, 4, 4], [FamiliarId.drake]);
     k.play(5);
     expect(k.currentMult(), 2);

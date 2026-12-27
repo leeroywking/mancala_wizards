@@ -43,8 +43,11 @@ const familiars = <FamiliarId, Familiar>{
       'Whenever the board is set, 6 of your stones become embers '
           '(worth 3 chips to whoever stores them).',
       5),
-  FamiliarId.rat: Familiar(FamiliarId.rat, 'Pack Rat',
-      '+1 chip on every strike for each capture you have made this run.', 6),
+  FamiliarId.rat: Familiar(
+      FamiliarId.rat,
+      'Pack Rat',
+      '+1 chip on every strike for every 2 captures you have made this run.',
+      6),
   FamiliarId.drake: Familiar(FamiliarId.drake, 'Storm Drake',
       'Doubles your mult on a turn with 2 or more extra turns.', 7),
 };
