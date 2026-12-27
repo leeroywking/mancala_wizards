@@ -66,6 +66,11 @@ double _move(DuelState s, int move, int chain, int plies) {
   return v;
 }
 
+/// How good each legal move looks to a Planner (own turn, chains read out).
+/// Used by the simulator to judge whether a turn offered a real choice.
+List<double> moveValues(DuelState s) =>
+    [for (final m in s.legalMoves()) _move(s, m, 4, 1)];
+
 int _byHints(DuelState s, List<int> moves, Random rng) {
   final extra = <int>[], capture = <int>[];
   for (final m in moves) {

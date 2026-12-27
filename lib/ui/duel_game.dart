@@ -306,7 +306,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
 
         if (side == 0 && c.playerCanAct) {
           final targeting = c.targeting != null;
-          final on = targeting ? _canTarget(i) : stones.isNotEmpty;
+          final on = targeting ? _canTarget(i) : c.canTap(i);
           if (on) {
             // Gold ring: playable. Bright double ring: earns an extra turn.
             // Red ring: captures.

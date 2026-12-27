@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mancala_wizards/core/ai.dart';
 import 'package:mancala_wizards/core/content.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
+import 'package:mancala_wizards/game/tutorial.dart';
 import 'package:mancala_wizards/main.dart';
 import 'package:mancala_wizards/ui/art.dart';
 
@@ -52,6 +53,13 @@ void main() {
 
     await tester.tap(find.text('Begin a run'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(tester, key, '1_difficulty');
+    await tester.tap(find.byKey(const Key('diff2')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(c.difficulty, 2);
+    expect(c.run.rival.level, difficulties[2].levels[0]);
     await shot(tester, key, '2_pick');
     await tester.tap(find.text('Choose').first);
     await tester.pump();
@@ -101,6 +109,91 @@ void main() {
     await shot(tester, key, '8_end');
     // ignore: avoid_print
     print('run ended in ${c.phase} at duel ${c.run.rivalIndex + 1}');
+  });
+
+  testWidgets('tutorial: every lesson, then the practice duel', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720); // 640 x 360 dp
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(Art.load);
+    final c = RunController(rng: Random(3), speed: 0);
+    await tester.pumpWidget(RepaintBoundary(
+        key: const ValueKey('root'), child: MancalaWizardsApp(c)));
+    await tester.tap(find.text('Tutorial'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    Future<void> tapPit(int i, double top) async {
+      final h = 360.0 - top - 64;
+      const bodyW = 640.0 - 12, storeW = bodyW * 0.125;
+      const colW = (bodyW - 2 * storeW) / 6;
+      await tester.tapAt(
+          Offset(6 + storeW + colW * (i + 0.5), top + 4 + (h - 8) * 0.71));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    String said() =>
+        tester.widget<Text>(find.byKey(const Key('lessonText'))).data!;
+
+    for (var i = 0; i < lessons.length; i++) {
+      expect(c.lesson, i);
+      expect(said(), lessons[i].intro);
+      expect(tester.takeException(), isNull);
+      await shot(tester, null, 'tut_${i}_a');
+      // A pit that is not the taught one does nothing.
+      final wrong = (lessons[i].taps.first + 1) % 6;
+      final before = c.duel!.board.count(0, wrong);
+      await tapPit(wrong, 92);
+      expect(c.duel!.board.count(0, wrong), before);
+      for (var t = 0; t < lessons[i].taps.length; t++) {
+        expect(find.text('Next'), findsNothing);
+        await tapPit(lessons[i].taps[t], 92);
+        expect(said(), lessons[i].after[t]);
+      }
+      expect(tester.takeException(), isNull);
+      await shot(tester, null, 'tut_${i}_b');
+      // What the teacher says must match what the rules did.
+      final d = c.duel!;
+      switch (i) {
+        case 0:
+          expect(d.hp[1], 100);
+          expect(d.board.stores[0].length, 0);
+        case 1:
+          expect(d.hp[1], 100 - 4);
+        case 2:
+          expect(d.hp[1], 100 - 7);
+        case 3:
+          expect(d.hp[1], 100 - 2);
+          expect(d.hp[0], playerMaxHp - 5);
+          expect(d.storm, 1);
+      }
+      await tester
+          .tap(find.text(i == lessons.length - 1 ? 'Practice' : 'Next'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    // Practice duel: a real, short duel against the teacher.
+    expect(c.inLesson, false);
+    expect(c.inTutorial, true);
+    expect(c.rival.hp, 30);
+    expect(tester.takeException(), isNull);
+    await shot(tester, null, 'tut_practice');
+    var guard = 0;
+    while (c.phase == Phase.duel && guard++ < 400) {
+      await c.tapPit(0, chooseMove(c.duel!, 3, Random(guard)));
+      await tester.pump();
+    }
+    expect(c.phase, Phase.won);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    await shot(tester, null, 'tut_done');
+    await tester.tap(find.text('Begin a run'));
+    await tester.pump();
+    expect(c.phase, Phase.pick);
+    expect(c.inTutorial, false);
+    expect(c.difficulty, 0);
   });
 
   testWidgets('tapping a pit on the board sows it', (tester) async {

@@ -31,6 +31,7 @@ class Pal {
     Color(0xFF7FA58A),
     Color(0xFF8E6C9E),
     Color(0xFF7A3E48),
+    Color(0xFFC9A03C),
   ];
 }
 
@@ -155,7 +156,12 @@ void paintWizard(Canvas canvas, Rect r, Color robe, int seed,
     {bool beard = true}) {
   final art = Art.of(seed == 2
       ? 'wiz_player'
-      : const ['wiz_brindle', 'wiz_morwen', 'wiz_quillon'][(seed - 5) % 3]);
+      : const [
+          'wiz_brindle',
+          'wiz_morwen',
+          'wiz_quillon',
+          'wiz_tutor'
+        ][(seed - 5) % 4]);
   if (art != null) {
     Art.contain(canvas, art, r);
     return;
@@ -195,6 +201,8 @@ const familiarColors = <FamiliarId, Color>{
   FamiliarId.moth: Color(0xFFB7A6C9),
   FamiliarId.snail: Color(0xFFC79A8A),
   FamiliarId.salamander: Color(0xFFD9553B),
+  FamiliarId.rat: Color(0xFF9C7B5B),
+  FamiliarId.drake: Color(0xFF6F8FB0),
 };
 
 /// A simple creature face: body wash, ears to suit, two ink eyes.
@@ -219,10 +227,10 @@ void paintFamiliar(Canvas canvas, Rect r, FamiliarId id) {
   }
 
   switch (id) {
-    case FamiliarId.owl || FamiliarId.fox || FamiliarId.cat:
+    case FamiliarId.owl || FamiliarId.fox || FamiliarId.cat || FamiliarId.drake:
       wash(canvas, ear(-1, true), darken(col, 0.1));
       wash(canvas, ear(1, true), darken(col, 0.1));
-    case FamiliarId.toad || FamiliarId.salamander:
+    case FamiliarId.toad || FamiliarId.salamander || FamiliarId.rat:
       wash(canvas, ear(-1, false), col);
       wash(canvas, ear(1, false), col);
     case FamiliarId.moth:

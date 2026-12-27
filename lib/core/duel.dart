@@ -56,6 +56,7 @@ class DuelState {
   final List<int> maxHp;
   final List<int> baseMult;
   final Twist twist;
+  final Rules rules;
 
   /// The player's familiars and pit runes (side 0 only).
   final List<FamiliarId> familiars;
@@ -77,6 +78,9 @@ class DuelState {
   /// Times the board has been reset. Each one adds +1 mult to both sides.
   int storm = 0;
 
+  /// Captures the player has made this run, this duel included (Pack Rat).
+  int captures;
+
   /// Gold earned inside the duel (Coin Cat).
   int bonusGold = 0;
   int? winner;
@@ -88,13 +92,16 @@ class DuelState {
     List<RuneId?>? runes,
     Random? rng,
     Board? board,
-  })  : board = board ?? Board.fresh(),
+    this.rules = const Rules(),
+    this.captures = 0,
+  })  : board = board ?? Board.fresh(stonesPerPit: rules.stonesPerPit),
         hp = [playerHp, rival.hp],
         maxHp = [playerMaxHp, rival.hp],
         baseMult = [1, rival.mult],
         twist = rival.twist,
         runes = runes ?? List.filled(Board.pitsPerSide, null),
         rng = rng ?? Random() {
+    if (rules.rivalFirst) current = 1;
     if (board == null) _dressBoard();
   }
 
@@ -104,6 +111,7 @@ class DuelState {
         maxHp = o.maxHp,
         baseMult = o.baseMult,
         twist = o.twist,
+        rules = o.rules,
         familiars = o.familiars,
         runes = o.runes,
         rng = Random(7),
@@ -112,6 +120,7 @@ class DuelState {
         bank = o.bank,
         turnBonus = o.turnBonus,
         storm = o.storm,
+        captures = o.captures,
         bonusGold = o.bonusGold,
         winner = o.winner {
     plentyUsed.addAll(o.plentyUsed);
@@ -121,8 +130,8 @@ class DuelState {
 
   bool has(FamiliarId f) => familiars.contains(f);
 
-  Snapshot snap() => Snapshot(
-      board.copy(), List.of(hp), current, storm, chain, bank, currentMult());
+  Snapshot snap() => Snapshot(board.copy(), List.of(hp), current, storm, chain,
+      strikeChips(), currentMult());
 
   List<int> legalMoves() => winner != null
       ? const []
@@ -142,7 +151,16 @@ class DuelState {
     if (side == 0 && has(FamiliarId.moth)) {
       m += board.pits[0].where((p) => p.isEmpty).length ~/ 2;
     }
+    if (side == 0 && has(FamiliarId.drake) && chain >= 2) m *= 2;
     return m;
+  }
+
+  /// Chips the side to move would strike with right now.
+  int strikeChips([int extra = 0]) {
+    final chips = bank + extra;
+    return chips > 0 && current == 0 && has(FamiliarId.rat)
+        ? chips + captures
+        : chips;
   }
 
   /// The mult the side to move would strike with right now.
@@ -207,6 +225,7 @@ class DuelState {
         chips += c;
         bank += c;
         stored = true;
+        if (side == 0) captures++;
         if (side == 0 && has(FamiliarId.cat)) {
           bonusGold += 2;
           procs.add('Cat +2 gold');
@@ -223,7 +242,7 @@ class DuelState {
         procs.add('Fox');
       }
       if (has(FamiliarId.snail) && sown == 1) {
-        add += 4;
+        add += 3;
         procs.add('Snail');
       }
       chips += add;
@@ -252,7 +271,7 @@ class DuelState {
       _endBoard(ev, side);
     } else {
       if (bank > 0) {
-        final chips = bank;
+        final chips = strikeChips();
         bank = 0;
         _hit(ev, side, chips, currentMult());
       }
@@ -340,7 +359,10 @@ class DuelState {
         p.clear();
       }
     }
-    final chips = bank + left[mover];
+    for (var i = 0; i < 2; i++) {
+      left[i] = (left[i] * rules.sweepScale).round();
+    }
+    final chips = strikeChips(left[mover]);
     bank = 0;
     ev.add(DuelEvent(EvType.sweep, mover, snap(),
         text: 'A row runs dry: leftover stones are swept home'));
@@ -351,8 +373,8 @@ class DuelState {
       _hit(ev, other, left[other], baseMult[other] + storm);
     }
     if (winner != null) return;
-    board = Board.fresh();
-    storm++;
+    board = Board.fresh(stonesPerPit: rules.stonesPerPit);
+    storm += rules.stormStep;
     _pass(mover);
     _dressBoard();
     ev.add(DuelEvent(EvType.refill, current, snap(),
@@ -374,7 +396,7 @@ class DuelState {
   /// Apply the player's board-set effects.
   void _dressBoard() {
     if (!has(FamiliarId.salamander)) return;
-    for (var n = 0; n < 4; n++) {
+    for (var n = 0; n < 6; n++) {
       final pit = board.pits[0][rng.nextInt(Board.pitsPerSide)];
       final i = pit.indexWhere((s) => s.kind == StoneKind.plain);
       if (i >= 0) pit[i] = Stone(StoneKind.ember, pit[i].tint);

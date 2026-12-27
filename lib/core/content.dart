@@ -1,7 +1,18 @@
 /// All the data-driven content: familiars, spells, runes and rival wizards.
 library;
 
-enum FamiliarId { owl, toad, fox, raven, cat, moth, snail, salamander }
+enum FamiliarId {
+  owl,
+  toad,
+  fox,
+  raven,
+  cat,
+  moth,
+  snail,
+  salamander,
+  rat,
+  drake
+}
 
 class Familiar {
   final FamiliarId id;
@@ -25,13 +36,17 @@ const familiars = <FamiliarId, Familiar>{
   FamiliarId.moth: Familiar(FamiliarId.moth, 'Dusk Moth',
       '+1 mult for every 2 empty pits on your side.', 5),
   FamiliarId.snail: Familiar(FamiliarId.snail, 'Patient Snail',
-      '+4 chips when you sow a pit holding exactly one stone.', 5),
+      '+3 chips when you sow a pit holding exactly one stone.', 5),
   FamiliarId.salamander: Familiar(
       FamiliarId.salamander,
       'Salamander',
-      'Whenever the board is set, 4 of your stones become embers '
+      'Whenever the board is set, 6 of your stones become embers '
           '(worth 3 chips to whoever stores them).',
       5),
+  FamiliarId.rat: Familiar(FamiliarId.rat, 'Pack Rat',
+      '+1 chip on every strike for each capture you have made this run.', 6),
+  FamiliarId.drake: Familiar(FamiliarId.drake, 'Storm Drake',
+      'Doubles your mult on a turn with 2 or more extra turns.', 7),
 };
 
 enum SpellId { gust, kindle, mend, mirror }
@@ -117,10 +132,30 @@ class Difficulty {
 }
 
 const difficulties = <Difficulty>[
+  Difficulty('Novice', 'Rivals fumble. Learn the ropes.', [0, 0, 1], 0.8),
   Difficulty('Apprentice', 'Rivals make plenty of mistakes.', [0, 1, 2], 1.0),
   Difficulty('Adept', 'Rivals play a sound game.', [1, 2, 3], 1.0),
   Difficulty('Archmage', 'Rivals plan ahead and punish slips.', [2, 4, 5], 1.0),
 ];
+
+/// Tunable rules, so the simulator can compare variants without code edits.
+class Rules {
+  final int stonesPerPit;
+
+  /// Mult both wizards gain each time the board is reset.
+  final int stormStep;
+
+  /// How hard swept-home stones strike: 1 = full chips, 0 = not at all.
+  final double sweepScale;
+
+  /// Whether the rival moves first.
+  final bool rivalFirst;
+  const Rules(
+      {this.stonesPerPit = 4,
+      this.stormStep = 1,
+      this.sweepScale = 1,
+      this.rivalFirst = false});
+}
 
 const playerMaxHp = 80;
 const maxFamiliars = 4;

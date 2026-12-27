@@ -21,6 +21,9 @@ class RunState {
   final List<FamiliarId> familiars = [];
   final List<SpellId> spellBook = [];
 
+  /// Captures made so far this run (feeds the Pack Rat).
+  int captures = 0;
+
   /// One rune slot per pit on your side.
   final List<RuneId?> runes = List.filled(6, null);
   Shop? shop;
@@ -28,7 +31,10 @@ class RunState {
   /// Index into `difficulties`.
   final int difficulty;
 
-  RunState([Random? rng, this.difficulty = 1]) : rng = rng ?? Random();
+  final Rules rules;
+
+  RunState([Random? rng, this.difficulty = 1, this.rules = const Rules()])
+      : rng = rng ?? Random();
 
   Rival rivalAt(int i) => rivals[i].tuned(
       difficulties[difficulty].levels[i], difficulties[difficulty].hpScale);
@@ -45,12 +51,22 @@ class RunState {
         rival: rival,
         familiars: List.of(familiars),
         runes: List.of(runes),
+        rules: rules,
+        captures: captures,
         rng: rng,
       );
 
   /// Gold for winning: a flat purse, a bonus for health left, plus
   /// anything earned inside the duel.
   int reward(DuelState d) => 7 + d.hp[0] ~/ 10 + d.bonusGold;
+
+  /// Bank a won duel: keep the capture count, pay the reward. Returns it.
+  int finishDuel(DuelState d) {
+    captures = d.captures;
+    final r = reward(d);
+    gold += r;
+    return r;
+  }
 
   void openShop() {
     shop = Shop(_rollFamiliars(), _rollSpells(), _rollRune());

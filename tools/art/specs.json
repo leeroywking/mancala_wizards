@@ -194,5 +194,26 @@
   "w": 1024,
   "h": 1024,
   "seed": 7
+ },
+ {
+  "key": "fam_rat",
+  "prompt": "A plump little brown pack rat proudly hugging a small heap of buttons, beads and shiny trinkets, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_drake",
+  "prompt": "A tiny chubby blue-grey baby dragon with small wings and little sparks of lightning crackling around its horns, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_tutor",
+  "prompt": "Head-and-shoulders portrait of a cheerful plump old witch teacher with round spectacles, rosy cheeks, a patched mustard-yellow pointed hat and a warm smile, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
  }
 ]

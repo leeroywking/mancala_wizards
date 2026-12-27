@@ -2,6 +2,7 @@
 /// testing of mechanics, balance and AI levels. Pure Dart.
 library;
 
+import 'dart:isolate';
 import 'dart:math';
 
 import 'ai.dart';
@@ -10,20 +11,52 @@ import 'content.dart';
 import 'duel.dart';
 import 'run.dart';
 
+/// Everything measured over a batch of duels.
 class Tally {
   int games = 0, wins = 0, moves = 0;
   int strikes = 0, damage = 0, biggest = 0;
   int foeBiggest = 0, storms = 0, hpLeft = 0;
 
+  /// Player turns by how much the choice mattered (see [measureChoices]).
+  int turns = 0, forced = 0, flat = 0, sharp = 0;
+
+  /// Times the health lead changed hands, and duels with a rival strike
+  /// of at least half the player's full health.
+  int leadChanges = 0, hammered = 0;
+
+  /// Damage dealt by both sides, by what caused it.
+  final bySource = <String, int>{'chain': 0, 'capture': 0, 'sweep': 0};
+
+  void add(Tally o) {
+    games += o.games;
+    wins += o.wins;
+    moves += o.moves;
+    strikes += o.strikes;
+    damage += o.damage;
+    biggest = max(biggest, o.biggest);
+    foeBiggest = max(foeBiggest, o.foeBiggest);
+    storms += o.storms;
+    hpLeft += o.hpLeft;
+    turns += o.turns;
+    forced += o.forced;
+    flat += o.flat;
+    sharp += o.sharp;
+    leadChanges += o.leadChanges;
+    hammered += o.hammered;
+    for (final k in o.bySource.keys) {
+      bySource[k] = bySource[k]! + o.bySource[k]!;
+    }
+  }
+
   double get winRate => games == 0 ? 0 : wins / games;
   double get avgStrike => strikes == 0 ? 0 : damage / strikes;
+  double get avgMoves => games == 0 ? 0 : moves / games;
 
   @override
   String toString() => '${(100 * winRate).round().toString().padLeft(3)}% win'
-      '  ${(moves / max(1, games)).round()} moves'
+      '  ${avgMoves.round()} moves'
       '  strike avg ${avgStrike.toStringAsFixed(1)} max $biggest'
-      '  rival max $foeBiggest'
-      '  hp left ${wins == 0 ? 0 : hpLeft ~/ wins}';
+      '  rival max $foeBiggest';
 }
 
 /// Cast Mend when hurt. The only spell the simulated player uses, so its
@@ -38,17 +71,35 @@ void _maybeMend(DuelState d, List<SpellId> book) {
 }
 
 /// Play one duel to the end. Side 0 plays at [playerLevel]; the rival at
-/// its own level. Returns true if the player won.
+/// [rivalLevel]. Returns true if the player won.
 bool playDuel(DuelState d, int playerLevel, int rivalLevel, Random rng,
-    {Tally? tally, List<SpellId>? spellBook, void Function(String)? trace}) {
+    {Tally? tally,
+    List<SpellId>? spellBook,
+    bool measureChoices = false,
+    void Function(String)? trace}) {
   var guard = 0;
+  var lead = 0;
+  var hammered = false;
   while (d.winner == null) {
     if (++guard > 5000) throw StateError('duel did not end');
     if (spellBook != null) _maybeMend(d, spellBook);
     final side = d.current;
     final before = [d.hp[0], d.hp[1]];
+    if (tally != null && measureChoices && side == 0 && d.chain == 0) {
+      // A turn is forced with one legal move, flat when the best move is
+      // barely better than the typical one, sharp when it is much better.
+      final v = moveValues(d)..sort();
+      tally.turns++;
+      if (v.length == 1) {
+        tally.forced++;
+      } else {
+        final gap = v.last - v[v.length ~/ 2];
+        if (gap < 2) tally.flat++;
+        if (gap >= 8) tally.sharp++;
+      }
+    }
     final move = chooseMove(d, side == 0 ? playerLevel : rivalLevel, rng);
-    d.play(move);
+    final ev = d.play(move);
     if (tally != null) {
       tally.moves++;
       final dealt = before[1] - d.hp[1], taken = before[0] - d.hp[0];
@@ -58,6 +109,18 @@ bool playDuel(DuelState d, int playerLevel, int rivalLevel, Random rng,
         tally.biggest = max(tally.biggest, dealt);
       }
       tally.foeBiggest = max(tally.foeBiggest, taken);
+      if (taken * 2 >= d.maxHp[0]) hammered = true;
+      if (dealt + taken > 0) {
+        final src = ev.any((e) => e.type == EvType.sweep)
+            ? 'sweep'
+            : ev.any((e) => e.type == EvType.capture)
+                ? 'capture'
+                : 'chain';
+        tally.bySource[src] = tally.bySource[src]! + dealt + taken;
+      }
+      final now = (d.hp[0] * d.maxHp[1] - d.hp[1] * d.maxHp[0]).sign.toInt();
+      if (now != 0 && lead != 0 && now != lead) tally.leadChanges++;
+      if (now != 0) lead = now;
     }
     trace?.call('${side == 0 ? 'You  ' : 'Rival'} sow pit ${move + 1}'
         '   hp ${d.hp[0]} v ${d.hp[1]}\n${boardText(d)}');
@@ -65,6 +128,7 @@ bool playDuel(DuelState d, int playerLevel, int rivalLevel, Random rng,
   if (tally != null) {
     tally.games++;
     tally.storms += d.storm;
+    if (hammered) tally.hammered++;
     if (d.winner == 0) {
       tally.wins++;
       tally.hpLeft += d.hp[0];
@@ -75,13 +139,13 @@ bool playDuel(DuelState d, int playerLevel, int rivalLevel, Random rng,
 
 /// The board as text: rival's row on top (right to left), yours below.
 String boardText(DuelState d) {
-  String row(int side) => [
-        for (var i = 0; i < Board.pitsPerSide; i++)
-          d.board.count(side, i).toString().padLeft(3)
+  String cells(Iterable<int> pits, int side) => [
+        for (final i in pits) d.board.count(side, i).toString().padLeft(3)
       ].join();
-  final top = row(1).split('').reversed.join();
-  return '  [${d.board.stores[1].length.toString().padLeft(2)}]$top\n'
-      '      ${row(0)}  [${d.board.stores[0].length.toString().padLeft(2)}]'
+  final all = List.generate(Board.pitsPerSide, (i) => i);
+  return '  [${d.board.stores[1].length.toString().padLeft(2)}]'
+      '${cells(all.reversed, 1)}\n'
+      '      ${cells(all, 0)}  [${d.board.stores[0].length.toString().padLeft(2)}]'
       '   bank ${d.bank} x ${d.currentMult()}';
 }
 
@@ -90,8 +154,7 @@ String boardText(DuelState d) {
 void shopSensibly(RunState run) {
   final shop = run.shop!;
   for (var i = 0; i < shop.familiarOffers.length; i++) {
-    final f = shop.familiarOffers[i];
-    if (f != null && f != FamiliarId.cat) run.buyFamiliar(i);
+    if (shop.familiarOffers[i] != null) run.buyFamiliar(i);
   }
   final rune = shop.runeOffer;
   if (rune != null && run.canBuyRune) {
@@ -105,28 +168,42 @@ void shopSensibly(RunState run) {
   }
 }
 
-class RunResult {
-  /// Duels won before the run ended (3 = the whole run).
-  final int duelsWon;
-  const RunResult(this.duelsWon);
-}
-
-/// Play a whole run: pick a starting familiar, duel, shop, repeat.
-RunResult playRun(int difficulty, int playerLevel, Random rng,
-    {List<Tally>? perDuel}) {
-  final run = RunState(rng, difficulty);
-  run.familiars.add(run.startingChoices().first);
+/// Play a whole run: take a starting familiar, duel, shop, repeat.
+/// Returns how many duels were won (3 = the whole run).
+int playRun(int difficulty, int playerLevel, Random rng,
+    {List<Tally>? perDuel,
+    Rules rules = const Rules(),
+    FamiliarId? start,
+    bool measureChoices = false}) {
+  final run = RunState(rng, difficulty, rules);
+  run.familiars.add(start ?? run.startingChoices().first);
   for (var i = 0; i < rivals.length; i++) {
     run.rivalIndex = i;
     final d = run.startDuel();
     final won = playDuel(d, playerLevel, run.rival.level, rng,
-        tally: perDuel?[i], spellBook: run.spellBook);
-    if (!won) return RunResult(i);
-    run.gold += run.reward(d);
+        tally: perDuel?[i],
+        spellBook: run.spellBook,
+        measureChoices: measureChoices);
+    if (!won) return i;
+    run.finishDuel(d);
     if (i < rivals.length - 1) {
       run.openShop();
       shopSensibly(run);
     }
   }
-  return RunResult(rivals.length);
+  return rivals.length;
+}
+
+/// Run [job] for seeds 0..n-1 spread over [workers] isolates and merge.
+/// [job] must be a top-level or static function, or a closure over plain data.
+Future<List<T>> fanOut<T>(int n, T Function(int seed) job,
+    {int workers = 8}) async {
+  final chunks = [
+    for (var w = 0; w < workers; w++) [for (var s = w; s < n; s += workers) s]
+  ];
+  final parts = await Future.wait([
+    for (final c in chunks) Isolate.run(() => [for (final s in c) (s, job(s))])
+  ]);
+  final out = [for (final p in parts) ...p]..sort((a, b) => a.$1 - b.$1);
+  return [for (final r in out) r.$2];
 }

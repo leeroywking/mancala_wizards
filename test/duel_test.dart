@@ -67,7 +67,7 @@ void main() {
     final d = duel([1, 0, 4, 4, 4, 4], [4, 4, 4, 4, 5, 4],
         [FamiliarId.toad, FamiliarId.fox, FamiliarId.snail, FamiliarId.cat]);
     d.play(0);
-    expect(d.hp[1], 100 - (6 * 2 + 1 + 4));
+    expect(d.hp[1], 100 - (6 * 2 + 1 + 3));
     expect(d.bonusGold, 2);
   });
 
@@ -95,6 +95,23 @@ void main() {
     final r = duel([0, 0, 0, 0, 0, 6], [4, 4, 4, 4, 4, 4], [FamiliarId.raven]);
     r.play(5);
     expect(r.hp[1], 97); // 1 chip x (1 + 2)
+  });
+
+  test('pack rat adds past captures; storm drake doubles long chains', () {
+    final d = DuelState(
+        playerHp: 40,
+        rival: dummy,
+        familiars: const [FamiliarId.rat],
+        captures: 4,
+        board: Board.fromCounts([1, 0, 4, 4, 4, 4], [4, 4, 4, 4, 5, 4]));
+    d.play(0); // captures 6, now 5 captures this run
+    expect(d.captures, 5);
+    expect(d.hp[1], 100 - (6 + 5));
+    final k = duel([0, 0, 0, 3, 2, 1], [4, 4, 4, 4, 4, 4], [FamiliarId.drake]);
+    k.play(5);
+    expect(k.currentMult(), 2);
+    k.play(4);
+    expect(k.currentMult(), 6); // (1 + 2 extra turns) doubled
   });
 
   test('moth counts empty pits', () {
@@ -191,7 +208,7 @@ void main() {
         .expand((p) => p)
         .where((s) => s.kind == StoneKind.ember)
         .length;
-    expect(embers, 4);
+    expect(embers, 6);
   });
 
   test('shop: buy, sell, reroll, carve a rune', () {

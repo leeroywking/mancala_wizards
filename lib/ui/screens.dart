@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/content.dart';
 import '../game/run_controller.dart';
+import '../game/tutorial.dart';
 import 'art.dart';
 import 'duel_game.dart';
 import 'watercolor.dart';
@@ -23,7 +24,9 @@ When either row runs dry, both wizards sweep the stones left on their own row in
 
 A bright double ring marks a pit that earns an extra turn. A red ring marks a capture.
 
-Familiars and pit runes last the whole run. Spells are used once and do not cost your turn.''';
+Familiars and pit runes last the whole run. Spells are used once and do not cost your turn.
+
+New here? The Tutorial on the title screen teaches all of this by doing.''';
 
 class TitleScreen extends StatelessWidget {
   const TitleScreen(this.c, {super.key});
@@ -56,7 +59,12 @@ class TitleScreen extends StatelessWidget {
                       style: ink(18, italic: true)),
                   const SizedBox(height: 22),
                   Row(children: [
-                    InkButton('Begin a run', fontSize: 21, onTap: c.newRun),
+                    InkButton('Begin a run',
+                        fontSize: 21,
+                        onTap: () => _chooseDifficulty(context, c)),
+                    const SizedBox(width: 14),
+                    InkButton('Tutorial',
+                        color: Pal.teal, onTap: c.startTutorial),
                     const SizedBox(width: 14),
                     InkButton('How to play',
                         color: Pal.sky,
@@ -166,85 +174,95 @@ class _DuelScreenState extends State<DuelScreen> {
     final c = widget.c;
     final d = c.duel!;
     final v = c.view!;
-    final rival = c.run.rival;
+    final rival = c.rival;
     final yourTurn = v.current == 0;
     return Paper(
       child: Stack(
         children: [
           Column(
             children: [
-              // Rival bar.
-              SizedBox(
-                height: 60,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => showInfo(context,
-                              icon: WizardPortrait(
-                                  Pal.rivalRobes[rival.hue], rival.hue + 5),
-                              name: '${rival.name} ${rival.title}',
-                              text: rival.twist == Twist.none
-                                  ? 'No special tricks. A fair first duel.'
-                                  : twistText[rival.twist]!),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              WizardPortrait(
-                                  Pal.rivalRobes[rival.hue], rival.hue + 5,
-                                  size: 58),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(rival.name, style: ink(18, height: 1)),
-                                    Text(
-                                        rival.twist == Twist.none
-                                            ? rival.title
-                                            : twistText[rival.twist]!
-                                                .split(':')
-                                                .first,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: ink(13, italic: true)),
-                                  ],
+              if (c.inLesson)
+                _LessonBar(c)
+              else
+                // Rival bar.
+                SizedBox(
+                  height: 60,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => showInfo(context,
+                                icon: WizardPortrait(
+                                    Pal.rivalRobes[rival.hue], rival.hue + 5),
+                                name: '${rival.name} ${rival.title}',
+                                text: rival.twist == Twist.none
+                                    ? 'No special tricks. A fair first duel.'
+                                    : twistText[rival.twist]!),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                WizardPortrait(
+                                    Pal.rivalRobes[rival.hue], rival.hue + 5,
+                                    size: 58),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(rival.name,
+                                          style: ink(18, height: 1)),
+                                      Text(
+                                          rival.twist == Twist.none
+                                              ? rival.title
+                                              : twistText[rival.twist]!
+                                                  .split(':')
+                                                  .first,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: ink(13, italic: true)),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(width: 130, child: HpBar(v.hp[1], d.maxHp[1])),
-                      const SizedBox(width: 6),
-                      MultBadge(yourTurn ? d.baseMult[1] + v.storm : v.mult),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          c.banner,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: ink(15,
-                              italic: true,
-                              height: 1.1,
-                              color: c.bannerSide == 0
-                                  ? Pal.ink
-                                  : darken(Pal.blood, 0.3)),
+                        const SizedBox(width: 10),
+                        SizedBox(width: 130, child: HpBar(v.hp[1], d.maxHp[1])),
+                        const SizedBox(width: 6),
+                        MultBadge(yourTurn ? d.baseMult[1] + v.storm : v.mult),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            c.banner,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: ink(15,
+                                italic: true,
+                                height: 1.1,
+                                color: c.bannerSide == 0
+                                    ? Pal.ink
+                                    : darken(Pal.blood, 0.3)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text('Duel ${c.run.rivalIndex + 1} of ${rivals.length}',
-                          style: ink(14)),
-                    ],
+                        const SizedBox(width: 12),
+                        if (c.inTutorial)
+                          InkButton('Skip',
+                              color: Pal.sky, fontSize: 14, onTap: c.toTitle)
+                        else
+                          Text(
+                              'Duel ${c.run.rivalIndex + 1} of ${rivals.length}',
+                              style: ink(14)),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               Expanded(child: GameWidget(game: game)),
               // Player bar.
               SizedBox(
@@ -333,9 +351,16 @@ class _DuelScreenState extends State<DuelScreen> {
                   children: [
                     Text('${rival.name} yields!', style: ink(30, title: true)),
                     const SizedBox(height: 4),
-                    Text('You earn ${c.lastReward} gold.', style: ink(18)),
-                    const SizedBox(height: 12),
-                    InkButton('Visit the stall', onTap: c.toShop),
+                    if (c.inTutorial) ...[
+                      Text('You know the rules. Now face real rivals.',
+                          style: ink(18)),
+                      const SizedBox(height: 12),
+                      InkButton('Begin a run', onTap: () => c.newRun(0)),
+                    ] else ...[
+                      Text('You earn ${c.lastReward} gold.', style: ink(18)),
+                      const SizedBox(height: 12),
+                      InkButton('Visit the stall', onTap: c.toShop),
+                    ],
                   ],
                 ),
               ),
@@ -620,4 +645,115 @@ class EndScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The teacher's panel during scripted lessons: what to do, then what
+/// just happened, with Next once the step is done.
+class _LessonBar extends StatelessWidget {
+  final RunController c;
+  const _LessonBar(this.c);
+
+  @override
+  Widget build(BuildContext context) {
+    final last = c.lesson == lessons.length - 1;
+    return SizedBox(
+      height: 92,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
+        child: Row(
+          children: [
+            WizardPortrait(Pal.rivalRobes[tutor.hue], tutor.hue + 5, size: 62),
+            const SizedBox(width: 8),
+            Expanded(
+              child: WashCard(
+                color: Pal.paper,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Center(
+                  child: Text(
+                    c.lessonText,
+                    key: const Key('lessonText'),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: ink(15.5, height: 1.12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Lesson ${c.lesson! + 1} of ${lessons.length}',
+                    style: ink(13)),
+                const SizedBox(height: 2),
+                if (c.lessonDone)
+                  InkButton(last ? 'Practice' : 'Next',
+                      fontSize: 16, onTap: c.nextLesson)
+                else
+                  InkButton('Skip',
+                      color: Pal.sky, fontSize: 14, onTap: c.toTitle),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ask how strong the rivals should be, then start the run.
+void _chooseDifficulty(BuildContext context, RunController c) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => Center(
+      child: Material(
+        type: MaterialType.transparency,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+                color: Pal.paper, borderRadius: BorderRadius.circular(18)),
+            child: WashCard(
+              color: Pal.paper,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('How cunning are your rivals?',
+                        style: ink(24, title: true)),
+                    const SizedBox(height: 6),
+                    for (var i = 0; i < difficulties.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 130,
+                              child: InkButton(difficulties[i].name,
+                                  key: Key('diff$i'),
+                                  color: i == c.difficulty ? Pal.gold : Pal.sky,
+                                  fontSize: 17, onTap: () {
+                                Navigator.of(ctx).pop();
+                                c.newRun(i);
+                              }),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(difficulties[i].blurb,
+                                  style: ink(15, height: 1.1)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
