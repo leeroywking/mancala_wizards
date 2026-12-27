@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/content.dart';
 import '../game/run_controller.dart';
+import 'art.dart';
 import 'duel_game.dart';
 import 'watercolor.dart';
 import 'widgets.dart';
@@ -10,15 +11,19 @@ import 'widgets.dart';
 const _rules = '''
 Tap one of your pits (the bottom row) to sow its stones one at a time, counter-clockwise.
 
-Every stone that lands in your store, on the right, strikes your rival for chips × mult damage. A plain stone is 1 chip, an ember is 3.
+Every stone that lands in your store, on the right, adds chips to this turn's tally. A plain stone is 1 chip, an ember is 3.
 
-End in your store and you move again. End in an empty pit of your own and you capture the stones facing it.
+End a sow in your store and you move again, with +1 mult. Chain extra turns to build a big tally before it lands.
 
-When either row runs dry the board is set afresh and the storm grows: +1 mult for both wizards.
+End in an empty pit of your own and you capture the stones facing it.
 
-Familiars change the rules for as long as you keep them. Spells are used once and do not cost your turn.
+When your turn passes, the tally strikes your rival for chips × mult.
 
-Bring your rival to 0 health before they do the same to you.''';
+When either row runs dry, both wizards sweep the stones left on their own row into their store, and those strike too. Then the board is set afresh and the storm adds +1 mult to both wizards.
+
+A bright double ring marks a pit that earns an extra turn. A red ring marks a capture.
+
+Familiars and pit runes last the whole run. Spells are used once and do not cost your turn.''';
 
 class TitleScreen extends StatelessWidget {
   const TitleScreen(this.c, {super.key});
@@ -27,9 +32,19 @@ class TitleScreen extends StatelessWidget {
   Widget build(BuildContext context) => Paper(
         child: Row(
           children: [
-            const Expanded(
+            Expanded(
               flex: 2,
-              child: Center(child: WizardPortrait(Pal.teal, 2, size: 210)),
+              child: Center(
+                child: Art.of('title') == null
+                    ? const WizardPortrait(Pal.teal, 2, size: 210)
+                    : Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: RawImage(image: Art.of('title')),
+                        ),
+                      ),
+              ),
             ),
             Expanded(
               flex: 3,
@@ -162,25 +177,30 @@ class _DuelScreenState extends State<DuelScreen> {
             children: [
               // Rival bar.
               SizedBox(
-                height: 54,
+                height: 60,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     children: [
-                      WizardPortrait(Pal.rivalRobes[rival.hue], rival.hue + 5),
+                      WizardPortrait(Pal.rivalRobes[rival.hue], rival.hue + 5,
+                          size: 58),
                       const SizedBox(width: 6),
                       Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(rival.name, style: ink(18, height: 1)),
-                          Text(rival.title, style: ink(13, italic: true)),
+                          Text(
+                              rival.twist == Twist.none
+                                  ? rival.title
+                                  : twistText[rival.twist]!,
+                              style: ink(13, italic: true)),
                         ],
                       ),
                       const SizedBox(width: 10),
                       SizedBox(width: 150, child: HpBar(v.hp[1], d.maxHp[1])),
                       const SizedBox(width: 6),
-                      MultBadge(d.baseMult[1] + v.storm),
+                      MultBadge(yourTurn ? d.baseMult[1] + v.storm : v.mult),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -206,7 +226,7 @@ class _DuelScreenState extends State<DuelScreen> {
               Expanded(child: GameWidget(game: game)),
               // Player bar.
               SizedBox(
-                height: 60,
+                height: 64,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
@@ -218,7 +238,7 @@ class _DuelScreenState extends State<DuelScreen> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const WizardPortrait(Pal.teal, 2),
+                            const WizardPortrait(Pal.teal, 2, size: 60),
                             const SizedBox(width: 6),
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -235,16 +255,8 @@ class _DuelScreenState extends State<DuelScreen> {
                                 child: HpBar(v.hp[0], d.maxHp[0],
                                     color: Pal.teal)),
                             const SizedBox(width: 6),
-                            MultBadge(d.baseMult[0] +
-                                v.storm +
-                                (d.has(FamiliarId.owl) && yourTurn
-                                    ? v.chain
-                                    : 0) +
-                                (d.has(FamiliarId.moth) &&
-                                        v.board.stores[0].length <
-                                            v.board.stores[1].length
-                                    ? 1
-                                    : 0)),
+                            MultBadge(
+                                yourTurn ? v.mult : d.baseMult[0] + v.storm),
                             const SizedBox(width: 10),
                             for (final f in c.run.familiars)
                               GestureDetector(
@@ -316,6 +328,51 @@ class ShopScreen extends StatelessWidget {
   const ShopScreen(this.c, {super.key});
   final RunController c;
 
+  /// Ask which of the six pits to carve the offered rune into.
+  void _carve(BuildContext context, RunController c) {
+    final rune = runeOf(c.run.shop!.runeOffer!);
+    showDialog<void>(
+      context: context,
+      barrierColor: Pal.ink.withValues(alpha: 0.35),
+      builder: (ctx) => Center(
+        child: WashCard(
+          color: Pal.paper,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Carve the ${rune.name} into which pit?', style: ink(20)),
+              Text('Pit 1 is on your left, pit 6 is next to your store.',
+                  style: ink(14, italic: true)),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 6; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: InkButton(
+                        c.run.runes[i] == null ? '${i + 1}' : '${i + 1}*',
+                        key: ValueKey('carve$i'),
+                        color: c.run.runes[i] == null ? Pal.gold : Pal.sky,
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          c.shopAction((r) => r.buyRune(i));
+                        },
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text('* already holds a rune, which would be replaced',
+                  style: ink(13, italic: true)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final run = c.run;
@@ -369,6 +426,20 @@ class ShopScreen extends StatelessWidget {
                                         : null,
                                   ),
                           ),
+                        Expanded(
+                          child: shop.runeOffer == null
+                              ? const _SoldCard()
+                              : _OfferCard(
+                                  icon: RuneIcon(shop.runeOffer!, size: 52),
+                                  name: runeOf(shop.runeOffer!).name,
+                                  text: runeOf(shop.runeOffer!).text,
+                                  button:
+                                      '${runeOf(shop.runeOffer!).price} gold',
+                                  onTap: run.canBuyRune
+                                      ? () => _carve(context, c)
+                                      : null,
+                                ),
+                        ),
                         for (var i = 0; i < shop.spellOffers.length; i++)
                           Expanded(
                             child: shop.spellOffers[i] == null
@@ -400,42 +471,73 @@ class ShopScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                        'Familiars ${run.familiars.length}/$maxFamiliars'
-                        '  ·  tap to sell',
-                        style: ink(14)),
-                    Wrap(
-                      children: [
-                        for (final f in run.familiars)
-                          GestureDetector(
-                            onTap: () => showInfo(context,
-                                icon: FamiliarIcon(f),
-                                name: familiarOf(f).name,
-                                text: familiarOf(f).text,
-                                actionLabel:
-                                    'Sell for ${run.sellValue(f)} gold',
-                                onAction: () =>
-                                    c.shopAction((r) => r.sellFamiliar(f))),
-                            child: FamiliarIcon(f, size: 46),
-                          ),
-                      ],
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                'Familiars ${run.familiars.length}/$maxFamiliars'
+                                '  ·  tap to sell',
+                                style: ink(14)),
+                            Wrap(
+                              children: [
+                                for (final f in run.familiars)
+                                  GestureDetector(
+                                    onTap: () => showInfo(context,
+                                        icon: FamiliarIcon(f),
+                                        name: familiarOf(f).name,
+                                        text: familiarOf(f).text,
+                                        actionLabel:
+                                            'Sell for ${run.sellValue(f)} gold',
+                                        onAction: () => c.shopAction(
+                                            (r) => r.sellFamiliar(f))),
+                                    child: FamiliarIcon(f, size: 46),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text('Spells ${run.spellBook.length}/$maxSpells',
+                                style: ink(14)),
+                            Wrap(
+                              children: [
+                                for (final s in run.spellBook)
+                                  GestureDetector(
+                                    onTap: () => showInfo(context,
+                                        icon: SpellIcon(s),
+                                        name: spellOf(s).name,
+                                        text: spellOf(s).text),
+                                    child: SpellIcon(s, size: 40),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text('Pit runes', style: ink(14)),
+                            Row(
+                              children: [
+                                for (var i = 0; i < run.runes.length; i++)
+                                  Expanded(
+                                    child: run.runes[i] == null
+                                        ? Center(
+                                            child: Text('${i + 1}',
+                                                style: ink(15, color: Pal.pit)))
+                                        : GestureDetector(
+                                            onTap: () => showInfo(context,
+                                                icon: RuneIcon(run.runes[i]!),
+                                                name:
+                                                    '${runeOf(run.runes[i]!).name} (pit ${i + 1})',
+                                                text:
+                                                    runeOf(run.runes[i]!).text),
+                                            child: RuneIcon(run.runes[i]!,
+                                                size: 30),
+                                          ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text('Spells ${run.spellBook.length}/$maxSpells',
-                        style: ink(14)),
-                    Wrap(
-                      children: [
-                        for (final s in run.spellBook)
-                          GestureDetector(
-                            onTap: () => showInfo(context,
-                                icon: SpellIcon(s),
-                                name: spellOf(s).name,
-                                text: spellOf(s).text),
-                            child: SpellIcon(s, size: 40),
-                          ),
-                      ],
-                    ),
-                    const Spacer(),
                     Row(
                       children: [
                         WizardPortrait(Pal.rivalRobes[next.hue], next.hue + 5,
@@ -444,7 +546,7 @@ class ShopScreen extends StatelessWidget {
                         Expanded(
                           child: Text(
                               'Next: ${next.name} ${next.title}\n'
-                              '${next.hp} health, ×${next.mult} mult',
+                              '${next.hp} health. ${twistText[next.twist]}',
                               style: ink(13, height: 1.15)),
                         ),
                       ],

@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flame/components.dart';
+import 'package:flame/components.dart' hide Snapshot;
 import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
@@ -12,6 +12,7 @@ import '../core/board.dart';
 import '../core/content.dart';
 import '../core/duel.dart';
 import '../game/run_controller.dart';
+import 'art.dart';
 import 'watercolor.dart';
 
 const fontFamily = 'Hand';
@@ -48,15 +49,19 @@ class DuelGame extends FlameGame {
       case EvType.capture:
         board.flash(Spot.store(e.side));
         _float(e.text, board.centreOf(e.spot!), Pal.ink, 20);
+      case EvType.tally:
+        if (e.spot != null) {
+          _float(e.text, board.centreOf(e.spot!) + const Offset(0, -30),
+              e.side == 0 ? Pal.teal : Pal.blood, 18);
+        }
       case EvType.score:
-        final at = board.centreOf(Spot.store(e.side));
-        final inward = Offset(e.side == 0 ? -70 : 70, 0);
-        _float(e.text, at + inward, e.side == 0 ? Pal.teal : Pal.blood, 22);
-        _sparks(at, e.side == 0 ? Pal.gold : Pal.blood, 8 + min(e.amount, 30));
+        board.strike(e.text, e.side);
+        _sparks(
+            centre, e.side == 0 ? Pal.gold : Pal.blood, 10 + min(e.amount, 50));
       case EvType.extraTurn:
-        _float(e.text, centre, Pal.gold, 24);
-      case EvType.fade || EvType.refill:
-        _float(e.text, centre, Pal.ink, 20);
+        _float(e.text, centre + const Offset(0, 30), Pal.gold, 18);
+      case EvType.sweep || EvType.refill:
+        _float(e.text, centre + const Offset(0, 30), Pal.ink, 18);
       case EvType.spell:
         final at = e.spot == null ? centre : board.centreOf(e.spot!);
         _float(e.text, at, Pal.teal, 22);
@@ -145,6 +150,17 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     _pitR = min(_colW * 0.44, _body.height * 0.2);
   }
 
+  String? _strike;
+  int _strikeSide = 0;
+  double _strikeT = 0;
+
+  /// Show a strike ("7 x 3 = 21") in place of the running tally for a beat.
+  void strike(String text, int side) {
+    _strike = text;
+    _strikeSide = side;
+    _strikeT = 1.1;
+  }
+
   void flash(Spot s) {
     _flash = s;
     _flashT = 0.22;
@@ -154,6 +170,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   void update(double dt) {
     _time += dt;
     if (_flashT > 0) _flashT = max(0, _flashT - dt);
+    if (_strikeT > 0) _strikeT = max(0, _strikeT - dt);
   }
 
   /// Screen position of a pit or store. The rival's row runs right to left.
@@ -181,6 +198,29 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     }
   }
 
+  Snapshot? _hintView;
+  List<int> _hintList = const [0, 0, 0, 0, 0, 0];
+
+  /// For each of the player's pits: 1 if sowing it earns an extra turn,
+  /// 2 if it captures, else 0. Worked out once per position.
+  List<int> _hints(Snapshot v) {
+    if (identical(v, _hintView)) return _hintList;
+    _hintView = v;
+    final d = c.duel!;
+    return _hintList = [
+      for (var i = 0; i < Board.pitsPerSide; i++)
+        if (d.current != 0 || d.board.count(0, i) == 0)
+          0
+        else
+          () {
+            final ev = d.copy().play(i);
+            if (ev.any((e) => e.type == EvType.capture)) return 2;
+            if (ev.any((e) => e.type == EvType.extraTurn)) return 1;
+            return 0;
+          }()
+    ];
+  }
+
   bool _canTarget(int pit) {
     final t = c.targeting;
     final d = c.duel;
@@ -198,8 +238,24 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     final body = Path()
       ..addRRect(RRect.fromRectAndRadius(
           _body.deflate(2), Radius.circular(_body.height * 0.22)));
-    wash(canvas, body, Pal.wood, alpha: 0.78, edge: 3);
+    final wood = Art.of('wood');
+    if (wood != null) {
+      canvas.save();
+      canvas.clipPath(body);
+      Art.cover(canvas, wood, _body);
+      canvas.restore();
+      canvas.drawPath(
+          body,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5
+            ..color = darken(Pal.wood, 0.35).withValues(alpha: 0.55));
+    } else {
+      wash(canvas, body, Pal.wood, alpha: 0.78, edge: 3);
+    }
     inkLine(canvas, body, width: 1.4, alpha: 0.55);
+    final pitArt = Art.of('pit');
+    final storeArt = Art.of('store');
 
     final pulse = 0.5 + 0.5 * sin(_time * 3.2);
     final ring = Paint()
@@ -210,8 +266,14 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       // Stores.
       final sc = centreOf(Spot.store(side));
       final srx = _storeW * 0.36, sry = _body.height * 0.36;
-      final sp = blob(sc, srx, sry, 40 + side, wobble: 0.04, points: 12);
-      wash(canvas, sp, Pal.pit, alpha: 0.6, edge: 2.2);
+      if (storeArt != null) {
+        Art.contain(canvas, storeArt,
+            Rect.fromCenter(center: sc, width: srx * 2.5, height: sry * 2.35),
+            turn: side == 1 ? pi : 0);
+      } else {
+        final sp = blob(sc, srx, sry, 40 + side, wobble: 0.04, points: 12);
+        wash(canvas, sp, Pal.pit, alpha: 0.6, edge: 2.2);
+      }
       final store = b.stores[side];
       final shown = min(store.length, 40);
       for (var k = 0; k < shown; k++) {
@@ -232,30 +294,82 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       for (var i = 0; i < Board.pitsPerSide; i++) {
         final spot = Spot(side, i);
         final pc = centreOf(spot);
-        final pp = blob(pc, _pitR, _pitR * 0.96, side * 10 + i, wobble: 0.05);
-        wash(canvas, pp, Pal.pit, alpha: 0.62, edge: 2.2);
+        if (pitArt != null) {
+          Art.contain(canvas, pitArt,
+              Rect.fromCircle(center: pc, radius: _pitR * 1.16));
+        } else {
+          final pp = blob(pc, _pitR, _pitR * 0.96, side * 10 + i, wobble: 0.05);
+          wash(canvas, pp, Pal.pit, alpha: 0.62, edge: 2.2);
+        }
         final stones = b.pits[side][i];
 
         if (side == 0 && c.playerCanAct) {
           final targeting = c.targeting != null;
           final on = targeting ? _canTarget(i) : stones.isNotEmpty;
           if (on) {
+            // Gold ring: playable. Bright double ring: earns an extra turn.
+            // Red ring: captures.
+            final hint = targeting ? 0 : _hints(v)[i];
+            final col = targeting
+                ? Pal.teal
+                : hint == 2
+                    ? Pal.blood
+                    : Pal.gold;
             canvas.drawPath(
                 blob(pc, _pitR + 3, _pitR + 2, i + 60, wobble: 0.04),
                 ring
-                  ..color = (targeting ? Pal.teal : Pal.gold)
-                      .withValues(alpha: 0.45 + 0.4 * pulse));
+                  ..strokeWidth = hint == 0 ? 3 : 4.5
+                  ..color = col.withValues(
+                      alpha: (hint == 0 ? 0.4 : 0.7) + 0.3 * pulse));
+            if (hint == 1) {
+              canvas.drawPath(
+                  blob(pc, _pitR + 9, _pitR + 8, i + 61, wobble: 0.04),
+                  ring
+                    ..strokeWidth = 2.5
+                    ..color = Pal.gold.withValues(alpha: 0.5 + 0.4 * pulse));
+            }
           }
         }
 
         for (var k = 0; k < stones.length; k++) {
           final o = stoneSlot(k, stones.length);
-          _stone(canvas, pc + o * _pitR, stones[k], k + i * 7, spot,
-              k == stones.length - 1);
+          _stone(canvas, pc + o * (_pitR * 0.8) + Offset(0, -_pitR * 0.06),
+              stones[k], k + i * 7, spot, k == stones.length - 1);
         }
         final ly = side == 0 ? pc.dy + _pitR + 9 : pc.dy - _pitR - 9;
         _label(canvas, '${stones.length}', Offset(pc.dx, ly), 14);
+        final rune = side == 0 ? c.duel?.runes[i] : null;
+        if (rune != null) {
+          final rc = pc + Offset(_pitR * 0.8, _pitR * 0.75);
+          final runeArt = Art.of('rune_${rune.name}');
+          if (runeArt != null) {
+            Art.contain(
+                canvas, runeArt, Rect.fromCircle(center: rc, radius: 13));
+          } else {
+            wash(canvas, blob(rc, 9, 9, i + 80), runeColors[rune]!,
+                alpha: 0.95);
+            _label(canvas, runeOf(rune).name.split(' ').last[0], rc, 13,
+                bold: true, color: Pal.paper);
+          }
+        }
       }
+    }
+
+    // The running tally for the turn in progress (chips x mult), or the
+    // strike that just landed.
+    if (_strikeT > 0) {
+      final pop = 1 + 0.25 * max(0, _strikeT - 0.9) / 0.2;
+      canvas.save();
+      canvas.translate(_body.center.dx, _body.center.dy);
+      canvas.scale(pop);
+      _label(canvas, _strike!, Offset.zero, 34,
+          bold: true,
+          color: darken(_strikeSide == 0 ? Pal.teal : Pal.blood, 0.35));
+      canvas.restore();
+    } else {
+      _label(canvas, '${v.bank} × ${v.mult}', _body.center, 28,
+          bold: true,
+          color: darken(v.current == 0 ? Pal.teal : Pal.blood, 0.35));
     }
   }
 
@@ -267,15 +381,21 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   }
 
   void _label(Canvas canvas, String text, Offset centre, double size,
-      {bool bold = false}) {
-    final tp = _labels.putIfAbsent('$text/$size', () {
+      {bool bold = false, Color? color}) {
+    final tp = _labels.putIfAbsent('$text/$size/$color', () {
       return TextPainter(
         text: TextSpan(
           text: text,
           style: TextStyle(
             fontFamily: fontFamily,
             fontSize: size,
-            color: Pal.ink.withValues(alpha: bold ? 0.95 : 0.75),
+            color: color ?? Pal.ink.withValues(alpha: bold ? 0.95 : 0.75),
+            shadows: color == null
+                ? null
+                : const [
+                    Shadow(color: Pal.paper, blurRadius: 5),
+                    Shadow(color: Pal.paper, blurRadius: 2),
+                  ],
           ),
         ),
         textDirection: TextDirection.ltr,

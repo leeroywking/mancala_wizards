@@ -1,0 +1,198 @@
+[
+ {
+  "key": "wood",
+  "prompt": "A flat tabletop surface of warm honey-coloured wood with gentle flowing grain, seen directly from above, evenly lit, filling the entire image from edge to edge with no objects.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ },
+ {
+  "key": "paper",
+  "prompt": "A blank sheet of warm cream handmade watercolor paper with very faint pale washes of ochre and blue-grey bleeding in from the corners and a few subtle water stains, mostly empty and light, filling the entire image from edge to edge with no objects.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ },
+ {
+  "key": "store",
+  "prompt": "One single long tall oval trough hollow carved into warm honey-coloured wood, a deep elongated wooden depression seen directly from above, darker in the middle, empty. Isolated and centered on a plain pure white background.",
+  "w": 640,
+  "h": 1344,
+  "seed": 7
+ },
+ {
+  "key": "stone_blue",
+  "prompt": "One single smooth round polished glass pebble, deep indigo blue with a soft highlight, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "stone_green",
+  "prompt": "One single smooth round polished glass pebble, soft sage green with a soft highlight, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "stone_rose",
+  "prompt": "One single smooth round polished glass pebble, dusty rose pink with a soft highlight, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "stone_amber",
+  "prompt": "One single smooth round polished glass pebble, warm amber ochre with a soft highlight, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "stone_plum",
+  "prompt": "One single smooth round polished glass pebble, plum purple with a soft highlight, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "stone_ember",
+  "prompt": "One single round glowing hot ember stone, fiery orange-red with a bright yellow core and a faint warm glow, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_brindle",
+  "prompt": "Head-and-shoulders portrait of a young apprentice wizard, a freckled boy with messy brown hair, an oversized sage-green pointed hat slipping over one eye, sage-green robes, a nervous hopeful smile, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_morwen",
+  "prompt": "Head-and-shoulders portrait of a hedge-witch, a sly middle-aged woman with wild grey-streaked dark hair tangled with twigs and bramble leaves, a floppy plum-purple pointed hat and knitted shawl, a knowing smirk, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_quillon",
+  "prompt": "Head-and-shoulders portrait of a stern tall archmage with a long forked dark-grey beard, a very tall deep-crimson pointed hat embroidered with gold stars, crimson robes with a high collar, piercing eyes under heavy brows, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_owl",
+  "prompt": "A small round brown owl perched holding a tiny glowing brass lantern in one claw, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_toad",
+  "prompt": "A fat warty green bog toad sitting contentedly with a tiny lily pad on its head, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_raven",
+  "prompt": "A glossy black raven clutching a sparkling gemstone in its beak, standing on a little pile of trinkets, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_cat",
+  "prompt": "A plump ginger cat sitting proudly with one paw resting on a shiny gold coin, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_moth",
+  "prompt": "A fuzzy dusky-lilac moth with soft wings spread wide showing crescent moon patterns, seen from above, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_snail",
+  "prompt": "A calm garden snail with a large spiral shell in dusty pink and tan, wearing a tiny wizard hat, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_salamander",
+  "prompt": "A bright orange fire salamander with black spots and a tiny flame on the tip of its tail, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "title",
+  "prompt": "Two wizards sitting opposite each other at a small wooden table in a cosy candle-lit tower study, playing mancala on a long wooden board with two rows of hollows filled with colourful glass stones. One is an old wizard in teal with a white beard, the other a stern archmage in crimson. An owl watches from a bookshelf, potion bottles and books around. The painting fades softly to white paper at the edges.",
+  "w": 1328,
+  "h": 1328,
+  "seed": 7
+ },
+ {
+  "key": "spell_gust",
+  "prompt": "A swirling curl of pale blue wind carrying a few small leaves, a simple magical gust icon. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "spell_kindle",
+  "prompt": "A small bright flame with orange sparks rising from a single ember, a simple magical fire icon. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "spell_mend",
+  "prompt": "A small round glass potion bottle of glowing green liquid with a cork and a sprig of herbs tied to it. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "spell_mirror",
+  "prompt": "An ornate little silver hand mirror with a violet shimmering reflective surface. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "rune_power",
+  "prompt": "One single flat round grey river stone carved with a simple glowing red jagged lightning bolt rune symbol, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "rune_plenty",
+  "prompt": "One single flat round grey river stone carved with a simple glowing green sprouting seedling rune symbol, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "rune_deep",
+  "prompt": "One single flat round grey river stone carved with a simple glowing blue spiral rune symbol, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "coin",
+  "prompt": "One single shiny gold coin embossed with a small star, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ }
+]

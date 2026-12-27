@@ -11,6 +11,7 @@ import 'package:mancala_wizards/core/ai.dart';
 import 'package:mancala_wizards/core/content.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
 import 'package:mancala_wizards/main.dart';
+import 'package:mancala_wizards/ui/art.dart';
 
 final outDir = Platform.environment['SHOT_DIR'];
 
@@ -39,6 +40,7 @@ void main() {
     tester.view.physicalSize = const Size(1640, 760);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+    await tester.runAsync(Art.load);
 
     final c = RunController(rng: Random(4));
     final key = GlobalKey();
@@ -82,6 +84,7 @@ void main() {
           c.shopAction((r) {
             r.buyFamiliar(0);
             r.buySpell(0);
+            r.buyRune(2);
           });
           await tester.pump();
           await shot(tester, key, '7_shop_bought_${c.run.rivalIndex}');
@@ -110,16 +113,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     // Board area is between the 54px top bar and 60px bottom bar.
     // Third player pit: column 2 of 6, bottom row.
-    const w = 820.0, h = 380.0 - 54 - 60;
+    const w = 820.0, h = 380.0 - 60 - 64;
     final bodyW = w - 12, storeW = bodyW * 0.125;
     final colW = (bodyW - 2 * storeW) / 6;
     final x = 6 + storeW + colW * 2.5;
-    final y = 54 + 4 + (h - 8) * 0.71;
+    final y = 60 + 4 + (h - 8) * 0.71;
     await tester.tapAt(Offset(x, y));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     expect(c.duel!.board.count(0, 2), 0);
-    expect(c.duel!.hp[1], lessThan(rivals[0].hp));
+    expect(c.duel!.bank, 1);
+    expect(c.duel!.chain, 1);
   });
 
   testWidgets('small screen, full bars, spells cast through the UI',
@@ -150,11 +154,11 @@ void main() {
     // Kindle: select, then tap the first player pit on the board.
     await tester.tap(find.text('Kindle'));
     await tester.pump();
-    const w = 640.0, h = 360.0 - 54 - 60;
+    const w = 640.0, h = 360.0 - 60 - 64;
     final bodyW = w - 12, storeW = bodyW * 0.125;
     final colW = (bodyW - 2 * storeW) / 6;
     await tester
-        .tapAt(Offset(6 + storeW + colW * 0.5, 54 + 4 + (h - 8) * 0.71));
+        .tapAt(Offset(6 + storeW + colW * 0.5, 60 + 4 + (h - 8) * 0.71));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     expect(c.duel!.board.count(0, 0), 6);

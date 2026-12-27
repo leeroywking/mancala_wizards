@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/content.dart';
+import 'art.dart';
 import 'watercolor.dart';
 
 const fell = 'Fell';
@@ -178,25 +179,65 @@ class SpellIcon extends StatelessWidget {
   final SpellId id;
   final double size;
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _Painter((canvas, s) {
-            final c = s.center(Offset.zero);
-            final col = spellColors[id]!;
-            wash(canvas, blob(c, s.width * 0.42, s.height * 0.36, id.index + 5),
-                col,
-                alpha: 0.55);
-            wash(canvas, blob(c, s.width * 0.22, s.height * 0.26, id.index + 9),
-                col,
-                alpha: 0.9);
-          }, id),
-          child: Center(
-              child: Text(spellOf(id).name[0],
-                  style: ink(size * 0.42, color: Pal.paper))),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final art = Art.of('spell_${id.name}');
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _Painter((canvas, s) {
+          if (art != null) {
+            Art.contain(canvas, art, Offset.zero & s);
+            return;
+          }
+          final c = s.center(Offset.zero);
+          final col = spellColors[id]!;
+          wash(canvas, blob(c, s.width * 0.42, s.height * 0.36, id.index + 5),
+              col,
+              alpha: 0.55);
+          wash(canvas, blob(c, s.width * 0.22, s.height * 0.26, id.index + 9),
+              col,
+              alpha: 0.9);
+        }, id),
+        child: art != null
+            ? null
+            : Center(
+                child: Text(spellOf(id).name[0],
+                    style: ink(size * 0.42, color: Pal.paper))),
+      ),
+    );
+  }
+}
+
+class RuneIcon extends StatelessWidget {
+  const RuneIcon(this.id, {super.key, this.size = 44});
+  final RuneId id;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final art = Art.of('rune_${id.name}');
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _Painter((canvas, s) {
+          if (art != null) {
+            Art.contain(canvas, art, Offset.zero & s);
+            return;
+          }
+          final c = s.center(Offset.zero);
+          wash(canvas, blob(c, s.width * 0.4, s.height * 0.4, id.index + 31),
+              runeColors[id]!,
+              alpha: 0.9);
+        }, id),
+        child: art != null
+            ? null
+            : Center(
+                child: Text(runeOf(id).name.split(' ').last[0],
+                    style: ink(size * 0.45, color: Pal.paper))),
+      ),
+    );
+  }
 }
 
 class MultBadge extends StatelessWidget {
@@ -224,10 +265,15 @@ class GoldTag extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 20,
-            height: 20,
+            width: 24,
+            height: 24,
             child: CustomPaint(
               painter: _Painter((canvas, s) {
+                final art = Art.of('coin');
+                if (art != null) {
+                  Art.contain(canvas, art, Offset.zero & s);
+                  return;
+                }
                 final p = blob(s.center(Offset.zero), 8, 8, 5);
                 wash(canvas, p, Pal.gold, alpha: 1);
                 inkLine(canvas, p, width: 1);

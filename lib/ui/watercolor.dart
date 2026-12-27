@@ -7,6 +7,7 @@ import 'dart:ui';
 
 import '../core/board.dart';
 import '../core/content.dart';
+import 'art.dart';
 
 class Pal {
   static const paper = Color(0xFFF4ECD8);
@@ -96,6 +97,11 @@ void inkLine(Canvas canvas, Path path,
 
 /// Paper with a few faint stains. Deterministic for a given size.
 void paintPaper(Canvas canvas, Size size) {
+  final paper = Art.of('paper');
+  if (paper != null) {
+    Art.cover(canvas, paper, Offset.zero & size);
+    return;
+  }
   canvas.drawRect(Offset.zero & size, _fill..color = Pal.paper);
   const tints = [Pal.gold, Pal.sky, Pal.blood, Pal.wood, Pal.teal];
   for (var i = 0; i < 9; i++) {
@@ -113,6 +119,14 @@ void paintPaper(Canvas canvas, Size size) {
 }
 
 void paintStone(Canvas canvas, Offset c, double r, Stone s, int seed) {
+  final art = Art.of(s.kind == StoneKind.ember
+      ? 'stone_ember'
+      : Art.stoneKeys[s.tint % Art.stoneKeys.length]);
+  if (art != null) {
+    Art.contain(canvas, art, Rect.fromCircle(center: c, radius: r * 1.45),
+        turn: _noise(seed, 3) * 3);
+    return;
+  }
   if (s.kind == StoneKind.ember) {
     canvas.drawCircle(
         c, r * 1.7, _fill..color = Pal.gold.withValues(alpha: 0.28));
@@ -139,6 +153,13 @@ Offset stoneSlot(int k, int n) {
 /// A little wizard: hat, face, beard, robe.
 void paintWizard(Canvas canvas, Rect r, Color robe, int seed,
     {bool beard = true}) {
+  final art = Art.of(seed == 2
+      ? 'wiz_player'
+      : const ['wiz_brindle', 'wiz_morwen', 'wiz_quillon'][(seed - 5) % 3]);
+  if (art != null) {
+    Art.contain(canvas, art, r);
+    return;
+  }
   final w = r.width, h = r.height, cx = r.center.dx;
   final body = blob(Offset(cx, r.top + h * 0.86), w * 0.42, h * 0.26, seed);
   wash(canvas, body, robe);
@@ -178,6 +199,11 @@ const familiarColors = <FamiliarId, Color>{
 
 /// A simple creature face: body wash, ears to suit, two ink eyes.
 void paintFamiliar(Canvas canvas, Rect r, FamiliarId id) {
+  final art = Art.of('fam_${id.name}');
+  if (art != null) {
+    Art.contain(canvas, art, r);
+    return;
+  }
   final col = familiarColors[id]!;
   final c = r.center + Offset(0, r.height * 0.06);
   final s = r.shortestSide;
@@ -241,4 +267,10 @@ const spellColors = <SpellId, Color>{
   SpellId.kindle: Pal.ember,
   SpellId.mend: Color(0xFF7FA58A),
   SpellId.mirror: Color(0xFF8E6C9E),
+};
+
+const runeColors = <RuneId, Color>{
+  RuneId.power: Pal.blood,
+  RuneId.plenty: Color(0xFF6E9A5B),
+  RuneId.deep: Color(0xFF5B7DB1),
 };

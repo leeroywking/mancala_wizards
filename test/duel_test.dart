@@ -34,12 +34,18 @@ void main() {
     expect(d.board.stores[1].length, 0);
   });
 
-  test('ending in own store gives an extra turn and deals 1 damage', () {
+  test('extra turn banks chips and adds mult; the strike lands on passing', () {
     final d = duel([4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 4]);
     d.play(2);
     expect(d.current, 0);
     expect(d.chain, 1);
-    expect(d.hp[1], 99);
+    expect(d.bank, 1);
+    expect(d.currentMult(), 2);
+    expect(d.hp[1], 100);
+    d.play(0);
+    expect(d.hp[1], 98);
+    expect(d.current, 1);
+    expect(d.bank, 0);
   });
 
   test('capture takes both pits and scores them', () {
@@ -61,40 +67,82 @@ void main() {
     final d = duel([1, 0, 4, 4, 4, 4], [4, 4, 4, 4, 5, 4],
         [FamiliarId.toad, FamiliarId.fox, FamiliarId.snail, FamiliarId.cat]);
     d.play(0);
-    expect(d.hp[1], 100 - (6 * 2 + 2 + 4));
+    expect(d.hp[1], 100 - (6 * 2 + 1 + 4));
     expect(d.bonusGold, 2);
   });
 
-  test('owl adds mult per chained extra turn; raven on big pits', () {
-    final d = duel([0, 0, 0, 0, 2, 1], [4, 4, 4, 4, 4, 4], [FamiliarId.owl]);
-    d.play(5); // 1 chip x1
-    d.play(4); // 1 chip x2, ends in store again
-    expect(d.hp[1], 100 - 1 - 2);
-    final r = duel([0, 0, 0, 0, 0, 6], [4, 4, 4, 4, 4, 4], [FamiliarId.raven]);
-    r.play(5);
-    expect(r.hp[1], 98);
+  test('a dry row sweeps both sides home, strikes, and raises the storm', () {
+    final d = duel([0, 0, 0, 0, 0, 1], [4, 4, 4, 4, 4, 4]);
+    final ev = d.play(5);
+    expect(d.hp[1], 98); // 1 chip x (1 + 1 extra turn)
+    expect(d.hp[0], 40 - 24); // rival sweeps 24 stones at x1
+    expect(d.storm, 1);
+    expect(total(d.board), 48);
+    expect(d.board.stores[0], isEmpty);
+    expect(d.current, 1);
+    expect(ev.any((e) => e.type == EvType.refill), isTrue);
+    expect(d.currentMult(), 2);
   });
 
-  test('rival scoring hurts the player with its own mult', () {
+  test('owl doubles chain mult; raven adds mult for a big pit', () {
+    final d = duel([0, 0, 0, 0, 2, 1], [4, 4, 4, 4, 4, 4], [FamiliarId.owl]);
+    d.play(5);
+    d.play(4);
+    expect(d.bank, 2);
+    expect(d.currentMult(), 5);
+    d.play(5); // third extra turn empties the row: 3 chips x 7
+    expect(d.hp[1], 100 - 21);
+    final r = duel([0, 0, 0, 0, 0, 6], [4, 4, 4, 4, 4, 4], [FamiliarId.raven]);
+    r.play(5);
+    expect(r.hp[1], 97); // 1 chip x (1 + 2)
+  });
+
+  test('moth counts empty pits', () {
+    final d = duel([0, 0, 0, 0, 3, 3], [4, 4, 4, 4, 4, 4], [FamiliarId.moth]);
+    expect(d.currentMult(), 3);
+  });
+
+  test('rival scoring uses its own mult and twists', () {
     final d = DuelState(
         playerHp: 40,
-        rival: const Rival('T', 't', 50, 2, 1, 0),
+        rival: const Rival('T', 't', 50, 2, 1, 0, Twist.tempest),
         familiars: const [],
         board: Board.fromCounts([4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 4]));
     d.play(0);
     expect(d.current, 1);
-    d.play(2);
-    expect(d.hp[0], 38);
+    d.play(2); // extra turn, tempest: +2 mult
+    expect(d.currentMult(), 4);
+    d.play(0);
+    expect(d.hp[0], 36);
+
+    final b = DuelState(
+        playerHp: 40,
+        rival: const Rival('T', 't', 50, 1, 1, 0, Twist.brambles),
+        familiars: const [],
+        board: Board.fromCounts([4, 4, 4, 4, 5, 4], [1, 0, 4, 4, 4, 4]));
+    b.current = 1;
+    b.play(0);
+    expect(b.hp[0], 40 - 12);
   });
 
-  test('empty row fades the board, refills and raises the storm', () {
-    final d = duel([0, 0, 0, 0, 0, 1], [4, 4, 4, 4, 4, 4]);
-    final ev = d.play(5);
-    expect(d.storm, 1);
-    expect(total(d.board), 48);
-    expect(d.board.stores[0], isEmpty);
-    expect(ev.any((e) => e.type == EvType.refill), isTrue);
-    expect(d.standingMult(1), 2);
+  test('runes: power, plenty, deep', () {
+    List<RuneId?> at2(RuneId r) => [null, null, r, null, null, null];
+    DuelState with_(RuneId r) => DuelState(
+        playerHp: 40,
+        rival: dummy,
+        familiars: const [],
+        runes: at2(r),
+        board: Board.fromCounts([4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 4]));
+    final p = with_(RuneId.power)..play(2);
+    expect(p.currentMult(), 3);
+    final g = with_(RuneId.plenty)..play(2);
+    expect(g.board.count(0, 2), 1);
+    final deep = DuelState(
+        playerHp: 40,
+        rival: dummy,
+        familiars: const [],
+        runes: at2(RuneId.deep));
+    expect(deep.board.count(0, 2), 7);
   });
 
   test('spells', () {
@@ -102,7 +150,8 @@ void main() {
     d.cast(SpellId.gust, 0);
     expect(d.board.count(0, 1), 3);
     d.cast(SpellId.gust, 5);
-    expect(d.hp[1], 98);
+    expect(d.bank, 2);
+    expect(d.hp[1], 100);
     d.cast(SpellId.kindle, 2);
     expect(d.board.pits[0][2].every((s) => s.kind == StoneKind.ember), isTrue);
     d.cast(SpellId.mirror, 0);
@@ -112,6 +161,8 @@ void main() {
     d.cast(SpellId.mend);
     expect(d.hp[0], 22);
     expect(d.current, 0);
+    d.play(1); // lands in empty pit 4 and captures 1: bank 2 + 2
+    expect(d.hp[1], 96);
   });
 
   test('salamander kindles embers on the player side', () {
@@ -124,18 +175,23 @@ void main() {
         .expand((p) => p)
         .where((s) => s.kind == StoneKind.ember)
         .length;
-    expect(embers, 3);
+    expect(embers, 4);
   });
 
-  test('shop: buy, sell, reroll', () {
-    final r = RunState(Random(5))..gold = 20;
+  test('shop: buy, sell, reroll, carve a rune', () {
+    final r = RunState(Random(5))..gold = 30;
     r.openShop();
     final f = r.shop!.familiarOffers[0]!;
     r.buyFamiliar(0);
     expect(r.familiars, [f]);
-    expect(r.gold, 20 - familiarOf(f).price);
+    expect(r.gold, 30 - familiarOf(f).price);
     r.buySpell(0);
     expect(r.spellBook.length, 1);
+    final rune = r.shop!.runeOffer!;
+    r.buyRune(3);
+    expect(r.runes[3], rune);
+    expect(r.shop!.runeOffer, isNull);
+    expect(r.startDuel().runes[3], rune);
     final g = r.gold;
     r.reroll();
     expect(r.gold, g - 2);
@@ -152,7 +208,7 @@ void main() {
       'typical': [
         [FamiliarId.fox],
         [FamiliarId.fox, FamiliarId.toad],
-        [FamiliarId.fox, FamiliarId.toad, FamiliarId.owl]
+        [FamiliarId.fox, FamiliarId.toad, FamiliarId.raven]
       ],
     };
     for (final b in builds.entries) {

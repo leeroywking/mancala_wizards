@@ -90,20 +90,25 @@ class RunController extends ChangeNotifier {
       return;
     }
     if (d.board.count(0, pit) == 0) return;
-    busy = true;
-    await _show(d.play(pit));
-    while (d.winner == null && d.current == 1) {
-      await _wait(450);
-      await _show(d.play(chooseMove(d, run.rival.cunning, _rng)));
-    }
-    _afterAction();
+    await _act(() => d.play(pit));
   }
 
   Future<void> _cast(int index, int? pit) async {
     final id = run.spellBook.removeAt(index);
     targeting = null;
+    await _act(() => duel!.cast(id, pit));
+  }
+
+  /// Show the player's action, then let the rival answer until it is the
+  /// player's turn again or the duel is over.
+  Future<void> _act(List<DuelEvent> Function() action) async {
+    final d = duel!;
     busy = true;
-    await _show(duel!.cast(id, pit));
+    await _show(action());
+    while (d.winner == null && d.current == 1) {
+      await _wait(500);
+      await _show(d.play(chooseMove(d, run.rival.cunning, _rng)));
+    }
     _afterAction();
   }
 
@@ -127,11 +132,12 @@ class RunController extends ChangeNotifier {
     EvType.pickup: 200,
     EvType.drop: 120,
     EvType.capture: 500,
-    EvType.score: 650,
+    EvType.tally: 350,
+    EvType.score: 900,
     EvType.extraTurn: 450,
     EvType.turn: 120,
-    EvType.fade: 700,
-    EvType.refill: 800,
+    EvType.sweep: 900,
+    EvType.refill: 900,
     EvType.spell: 500,
     EvType.win: 800,
   };
@@ -142,7 +148,7 @@ class RunController extends ChangeNotifier {
       if (e.text.isNotEmpty) {
         banner = e.type == EvType.score
             ? '${e.side == 0 ? 'You strike' : '${run.rival.name} strikes'}: '
-                '${e.text.replaceAll('\n', '  ')}'
+                '${e.text}'
             : e.text;
         bannerSide = e.side;
       }

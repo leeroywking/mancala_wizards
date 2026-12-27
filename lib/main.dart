@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'game/run_controller.dart';
+import 'ui/art.dart';
 import 'ui/screens.dart';
 import 'ui/watercolor.dart';
 import 'ui/widgets.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations(
       [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  await Art.load();
   runApp(MancalaWizardsApp(RunController()));
 }
 

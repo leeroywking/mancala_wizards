@@ -1,4 +1,4 @@
-/// All the data-driven content: familiars, spells and rival wizards.
+/// All the data-driven content: familiars, spells, runes and rival wizards.
 library;
 
 enum FamiliarId { owl, toad, fox, raven, cat, moth, snail, salamander }
@@ -13,23 +13,23 @@ class Familiar {
 
 const familiars = <FamiliarId, Familiar>{
   FamiliarId.owl: Familiar(FamiliarId.owl, 'Lantern Owl',
-      'Each extra turn in a row adds +1 mult to your next move.', 6),
+      'Each extra turn adds +2 mult instead of +1.', 7),
   FamiliarId.toad: Familiar(FamiliarId.toad, 'Bog Toad',
       'Stones you capture are worth double chips.', 6),
   FamiliarId.fox: Familiar(FamiliarId.fox, 'Ember Fox',
-      '+2 chips on any move that puts a stone in your store.', 5),
+      '+1 chip every time a sow puts a stone in your store.', 5),
   FamiliarId.raven: Familiar(FamiliarId.raven, 'Hoarding Raven',
-      '+1 mult when you sow a pit of 6 or more stones.', 5),
+      '+2 mult for the turn when you sow a pit of 6 or more stones.', 5),
   FamiliarId.cat: Familiar(
       FamiliarId.cat, 'Coin Cat', 'Earn 2 gold every time you capture.', 4),
   FamiliarId.moth: Familiar(FamiliarId.moth, 'Dusk Moth',
-      '+1 mult while your store holds fewer stones than your rival\'s.', 5),
+      '+1 mult for every 2 empty pits on your side.', 5),
   FamiliarId.snail: Familiar(FamiliarId.snail, 'Patient Snail',
       '+4 chips when you sow a pit holding exactly one stone.', 5),
   FamiliarId.salamander: Familiar(
       FamiliarId.salamander,
       'Salamander',
-      'Whenever the board is set, 3 of your stones become embers '
+      'Whenever the board is set, 4 of your stones become embers '
           '(worth 3 chips to whoever stores them).',
       5),
 };
@@ -55,6 +55,35 @@ const spells = <SpellId, Spell>{
       'Swap one of your pits with the pit facing it.', 4, true),
 };
 
+/// Runes are carved into one of your six pits and stay for the whole run.
+enum RuneId { power, plenty, deep }
+
+class Rune {
+  final RuneId id;
+  final String name;
+  final String text;
+  final int price;
+  const Rune(this.id, this.name, this.text, this.price);
+}
+
+const runes = <RuneId, Rune>{
+  RuneId.power: Rune(RuneId.power, 'Rune of Power',
+      'Sowing from this pit adds +1 mult for the turn.', 5),
+  RuneId.plenty: Rune(RuneId.plenty, 'Rune of Plenty',
+      'After you sow from this pit, a new stone grows in it.', 5),
+  RuneId.deep: Rune(RuneId.deep, 'Deep Rune',
+      'This pit starts every board with 3 extra stones.', 4),
+};
+
+/// A rival's signature rule.
+enum Twist { none, brambles, tempest }
+
+const twistText = <Twist, String>{
+  Twist.none: '',
+  Twist.brambles: 'Brambles: her captures are worth double chips.',
+  Twist.tempest: 'Tempest: his extra turns add +2 mult.',
+};
+
 class Rival {
   final String name;
   final String title;
@@ -64,19 +93,21 @@ class Rival {
   /// 0 = careless, 1 = greedy, 2 = greedy and wary of your reply.
   final int cunning;
   final int hue;
-  const Rival(
-      this.name, this.title, this.hp, this.mult, this.cunning, this.hue);
+  final Twist twist;
+  const Rival(this.name, this.title, this.hp, this.mult, this.cunning, this.hue,
+      [this.twist = Twist.none]);
 }
 
 const rivals = <Rival>[
-  Rival('Brindle', 'the Apprentice', 30, 1, 0, 0),
-  Rival('Morwen', 'the Hedge-witch', 60, 1, 1, 1),
-  Rival('Quillon', 'the Archmage', 100, 2, 2, 2),
+  Rival('Brindle', 'the Apprentice', 60, 1, 0, 0),
+  Rival('Morwen', 'the Hedge-witch', 110, 1, 1, 1, Twist.brambles),
+  Rival('Quillon', 'the Archmage', 180, 1, 2, 2, Twist.tempest),
 ];
 
-const playerMaxHp = 40;
+const playerMaxHp = 60;
 const maxFamiliars = 4;
 const maxSpells = 3;
 
 Familiar familiarOf(FamiliarId id) => familiars[id]!;
 Spell spellOf(SpellId id) => spells[id]!;
+Rune runeOf(RuneId id) => runes[id]!;

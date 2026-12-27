@@ -9,8 +9,9 @@ import 'duel.dart';
 class Shop {
   final List<FamiliarId?> familiarOffers;
   final List<SpellId?> spellOffers;
+  RuneId? runeOffer;
   int rerollCost = 2;
-  Shop(this.familiarOffers, this.spellOffers);
+  Shop(this.familiarOffers, this.spellOffers, this.runeOffer);
 }
 
 class RunState {
@@ -19,6 +20,9 @@ class RunState {
   int rivalIndex = 0;
   final List<FamiliarId> familiars = [];
   final List<SpellId> spellBook = [];
+
+  /// One rune slot per pit on your side.
+  final List<RuneId?> runes = List.filled(6, null);
   Shop? shop;
 
   RunState([Random? rng]) : rng = rng ?? Random();
@@ -34,15 +38,16 @@ class RunState {
         playerHp: playerMaxHp,
         rival: rival,
         familiars: List.of(familiars),
+        runes: List.of(runes),
         rng: rng,
       );
 
   /// Gold for winning: a flat purse, a bonus for health left, plus
   /// anything earned inside the duel.
-  int reward(DuelState d) => 6 + d.hp[0] ~/ 8 + d.bonusGold;
+  int reward(DuelState d) => 7 + d.hp[0] ~/ 10 + d.bonusGold;
 
   void openShop() {
-    shop = Shop(_rollFamiliars(), _rollSpells());
+    shop = Shop(_rollFamiliars(), _rollSpells(), _rollRune());
   }
 
   List<FamiliarId?> _rollFamiliars() {
@@ -53,6 +58,20 @@ class RunState {
 
   List<SpellId?> _rollSpells() => List.generate(
       2, (_) => SpellId.values[rng.nextInt(SpellId.values.length)]);
+
+  RuneId _rollRune() => RuneId.values[rng.nextInt(RuneId.values.length)];
+
+  bool get canBuyRune =>
+      shop?.runeOffer != null && gold >= runeOf(shop!.runeOffer!).price;
+
+  /// Carve the offered rune into [pit], replacing any rune already there.
+  void buyRune(int pit) {
+    if (!canBuyRune) return;
+    final r = shop!.runeOffer!;
+    gold -= runeOf(r).price;
+    runes[pit] = r;
+    shop!.runeOffer = null;
+  }
 
   bool canBuyFamiliar(int slot) {
     final f = shop?.familiarOffers[slot];
@@ -103,5 +122,6 @@ class RunState {
     s.spellOffers
       ..clear()
       ..addAll(_rollSpells());
+    s.runeOffer = _rollRune();
   }
 }
