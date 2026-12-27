@@ -1,3 +1,4 @@
+import '../core/board.dart';
 import '../core/content.dart';
 
 /// One scripted step of the tutorial: a fixed board, the pits to tap in
@@ -7,13 +8,22 @@ class Lesson {
   final List<int> mine, theirs;
   final List<int> taps;
   final List<String> after;
-  const Lesson(this.intro, this.mine, this.theirs, this.taps, this.after);
+
+  /// Pits of yours whose first stone is a special one.
+  final Map<int, StoneKind> special;
+  const Lesson(this.intro, this.mine, this.theirs, this.taps, this.after,
+      {this.special = const {}});
 }
 
 const tutor = Rival('Hazel', 'your teacher', 100, 1, 0, 3);
 const practiceTutor = Rival('Hazel', 'your teacher', 30, 1, 0, 3);
 
 const practiceIntro = 'Practice duel! Bring my 30 health down to 0.';
+
+/// Said when the practice duel is won, before the first real run.
+const tutorialOutro =
+    'In a run a coin toss decides who moves first, boards start uneven, and '
+    'every third rival is a boss with a rule of their own. Read their card!';
 
 const _even = [4, 4, 4, 4, 4, 4];
 
@@ -52,6 +62,20 @@ const lessons = <Lesson>[
       'Captured! 7 stones went to your store and struck for 7. A red ring '
           'marks a capture, a violet double ring an extra turn.',
     ],
+  ),
+  Lesson(
+    'Some stones are special. The pale one is a star: store it for +1 '
+    'mult this turn. Tap the glowing pit.',
+    [4, 4, 4, 0, 1, 1],
+    _even,
+    [5, 4],
+    [
+      'The star is home: +1 mult, and +1 more for the extra turn. The '
+          'glowing stone next door is an ember, worth 3 chips. Tap it.',
+      'It captured 4 stones, and the ember counted for 3: 8 chips × 3 '
+          'mult = 24. Gold-flecked stones pay a coin when you store them.',
+    ],
+    special: {5: StoneKind.star, 4: StoneKind.ember},
   ),
   Lesson(
     'Last rule. When either row runs dry, both wizards sweep their '

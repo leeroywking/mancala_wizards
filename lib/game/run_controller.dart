@@ -166,6 +166,10 @@ class RunController extends ChangeNotifier {
           familiars: const [],
           rng: _rng,
           board: Board.fromCounts(l.mine, l.theirs));
+      for (final e in l.special.entries) {
+        final pit = duel!.board.pits[0][e.key];
+        pit[0] = Stone(e.value, pit[0].tint);
+      }
       lessonText = l.intro;
       banner = '';
     } else {

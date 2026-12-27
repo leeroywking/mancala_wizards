@@ -402,6 +402,13 @@ class _DuelScreenState extends State<DuelScreen> {
                     if (c.inTutorial) ...[
                       Text('You know the rules. Now face real rivals.',
                           style: ink(18)),
+                      const SizedBox(height: 4),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Text(tutorialOutro,
+                            textAlign: TextAlign.center,
+                            style: ink(14, italic: true)),
+                      ),
                       const SizedBox(height: 12),
                       InkButton('Begin a run', onTap: () => c.newRun(0)),
                     ] else ...[
