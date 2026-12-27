@@ -1,7 +1,9 @@
 /// Pure rules data: the board and its stones. No Flutter imports in lib/core.
 library;
 
-enum StoneKind { plain, ember }
+/// Plain stones are 1 chip. Embers are 3. A star adds +1 mult for the turn
+/// to whoever stores it. A gold stone pays the player 1 gold when stored.
+enum StoneKind { plain, ember, star, gold }
 
 /// A stone. [tint] is cosmetic only (which wash of paint it is drawn with).
 class Stone {
@@ -41,15 +43,16 @@ class Board {
 
   Board._(this.pits, this.stores);
 
-  factory Board.fresh({int stonesPerPit = 4}) {
+  /// [rivalExtra] adds stones to every pit on the rival's side.
+  factory Board.fresh({int stonesPerPit = 4, int rivalExtra = 0}) {
     var t = 0;
     return Board._(
       List.generate(
         2,
-        (_) => List.generate(
+        (side) => List.generate(
           pitsPerSide,
-          (_) => List.generate(
-              stonesPerPit, (_) => Stone(StoneKind.plain, t++ % 5)),
+          (_) => List.generate(stonesPerPit + (side == 1 ? rivalExtra : 0),
+              (_) => Stone(StoneKind.plain, t++ % 5)),
         ),
       ),
       [<Stone>[], <Stone>[]],

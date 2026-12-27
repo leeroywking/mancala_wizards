@@ -55,13 +55,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, key, '1_difficulty');
-    await tester.tap(find.byKey(const Key('diff2')));
+    await tester.tap(find.byKey(const Key('diff0')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(c.difficulty, 2);
-    expect(c.run.rival.level, difficulties[2].levels[0]);
+    expect(c.difficulty, 0);
+    expect(c.run.rival.level, difficulties[0].levels[0]);
     await shot(tester, key, '2_pick');
     await tester.tap(find.text('Choose').first);
+    await tester.pump();
+    expect(c.phase, Phase.intro);
+    expect(c.hasSave, isTrue);
+    await shot(tester, key, '3_intro');
+    await tester.tap(find.text('Duel!'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(c.phase, Phase.duel);
@@ -73,11 +78,12 @@ void main() {
     c.run.spellBook.addAll([SpellId.kindle, SpellId.mend]);
     var guard = 0;
     while (c.phase != Phase.victory && c.phase != Phase.defeat) {
-      expect(++guard < 3000, isTrue);
+      expect(++guard < 9000, isTrue);
+      if (c.phase == Phase.defeat && c.run.feathers == 0) break;
       switch (c.phase) {
         case Phase.duel:
           if (c.playerCanAct) {
-            final move = chooseMove(c.duel!, 2, Random(guard));
+            final move = chooseMove(c.duel!, 4, Random(guard));
             c.tapPit(0, move);
           }
           await tester.pump(const Duration(milliseconds: 60));
@@ -87,7 +93,24 @@ void main() {
         case Phase.won:
           await tester.pump(const Duration(milliseconds: 300));
           await shot(tester, key, '5_won_${c.run.rivalIndex}');
-          await tester.tap(find.text('Visit the stall'));
+          await tester.tap(find.text(
+              c.run.boonOffer != null ? 'Claim a boon' : 'Visit the stall'));
+          await tester.pump();
+        case Phase.boon:
+          expect(tester.takeException(), isNull);
+          await shot(tester, key, '5_boon_${c.run.rivalIndex}');
+          await tester.tap(find.text('Take').first);
+          await tester.pump();
+          expect(c.run.boonsTaken.length, c.run.act + 1);
+        case Phase.intro:
+          expect(tester.takeException(), isNull);
+          await shot(tester, key, '3_intro_${c.run.rivalIndex}');
+          await tester.tap(find.text('Duel!'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+        case Phase.defeat:
+          await shot(tester, key, '8_defeat_${c.run.rivalIndex}');
+          await tester.tap(find.byKey(const Key('retry')));
           await tester.pump();
         case Phase.shop:
           await shot(tester, key, '6_shop_${c.run.rivalIndex}');
@@ -95,6 +118,7 @@ void main() {
             r.buyFamiliar(0);
             r.buySpell(0);
             r.buyRune(2);
+            r.buyTonic();
           });
           await tester.pump();
           await shot(tester, key, '7_shop_bought_${c.run.rivalIndex}');
@@ -200,10 +224,11 @@ void main() {
     tester.view.physicalSize = const Size(1640, 760);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final c = RunController(rng: Random(4), speed: 0);
+    final c = RunController(rng: Random(4), speed: 0, rules: const Rules());
     await tester.pumpWidget(MancalaWizardsApp(c));
     c.newRun();
     c.pickFamiliar(c.picks.first);
+    c.beginDuel();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // Board area is between the 54px top bar and 60px bottom bar.
@@ -227,13 +252,14 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.runAsync(Art.load);
-    final c = RunController(rng: Random(9), speed: 0);
+    final c = RunController(rng: Random(9), speed: 0, rules: const Rules());
     await tester.pumpWidget(RepaintBoundary(
         key: const ValueKey('root'), child: MancalaWizardsApp(c)));
     c.newRun();
     c.run.familiars.addAll([FamiliarId.owl, FamiliarId.toad, FamiliarId.fox]);
     c.run.spellBook.addAll([SpellId.kindle, SpellId.mend, SpellId.gust]);
     c.pickFamiliar(FamiliarId.moth);
+    c.beginDuel();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
@@ -277,17 +303,73 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    // Duel 2: a rival with a twist, on the small screen.
-    c.newRun();
-    c.run.familiars.addAll([FamiliarId.owl, FamiliarId.toad, FamiliarId.fox]);
+    // The final boss, with two twists, on the small screen: intro then duel.
+    c.newRun(3);
+    c.run.familiars.addAll([
+      FamiliarId.owl,
+      FamiliarId.toad,
+      FamiliarId.fox,
+      FamiliarId.hare,
+      FamiliarId.bat
+    ]);
+    c.run.boonsTaken.addAll([BoonId.perch, BoonId.perch, BoonId.feather]);
     c.run.spellBook.addAll([SpellId.kindle, SpellId.mend, SpellId.gust]);
-    c.run.rivalIndex = 1;
+    c.run.rivalIndex = runLength - 1;
     c.pickFamiliar(FamiliarId.moth);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('The final duel'), findsOneWidget);
+    expect(find.textContaining('Tempest', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Fury', findRichText: true), findsOneWidget);
+    await shot(tester, null, '9_intro_boss_small');
+    await tester.tap(find.text('Duel!'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
-    expect(find.text('Brambles'), findsOneWidget);
-    await shot(tester, null, '9_duel2_small');
+    expect(find.text('Tempest · Fury'), findsOneWidget);
+    await shot(tester, null, '9_duel_boss_small');
+
+    // Menu: save and quit, continue, then give up.
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    await shot(tester, null, '9_menu_small');
+    await tester.tap(find.byKey(const Key('saveQuit')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(c.phase, Phase.title);
+    expect(tester.takeException(), isNull);
+    await shot(tester, null, '9_title_continue_small');
+    await tester.tap(find.text('Continue your run'));
+    await tester.pump();
+    expect(c.phase, Phase.intro);
+    expect(c.run.rivalIndex, runLength - 1);
+    expect(c.run.familiars.length, 6);
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('giveUp')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(c.phase, Phase.title);
+    expect(c.hasSave, isFalse);
+    expect(find.text('Continue your run'), findsNothing);
+
+    // Boon choice at this size.
+    c.newRun(1);
+    c.run.familiars.add(FamiliarId.owl);
+    c.run.rivalIndex = 2;
+    c.run.boonOffer = [BoonId.vigor, BoonId.focus, BoonId.feather];
+    c.afterWin();
+    await tester.pump();
+    expect(c.phase, Phase.boon);
+    expect(tester.takeException(), isNull);
+    await shot(tester, null, '9_boon_small');
+    await tester.tap(find.text('Take').first);
+    await tester.pump();
+    expect(c.phase, Phase.shop);
+    expect(c.run.maxHp, playerMaxHp + vigorHp);
 
     // Buy a rune through the shop: tap its price, then pit 4.
     c.run.gold = 20;

@@ -149,11 +149,37 @@ String boardText(DuelState d) {
       '   bank ${d.bank} x ${d.currentMult()}';
 }
 
-/// A simple shopper: familiars first, then the rune on a sensible pit,
-/// then Mend spells. Keeps what is left.
+/// Rough worth of each familiar to the simulated shopper, best first.
+/// From `tools/sim.dart builds`; only the order matters.
+const shopOrder = [
+  FamiliarId.owl,
+  FamiliarId.fox,
+  FamiliarId.drake,
+  FamiliarId.rat,
+  FamiliarId.hedgehog,
+  FamiliarId.moth,
+  FamiliarId.snail,
+  FamiliarId.magpie,
+  FamiliarId.hare,
+  FamiliarId.bat,
+  FamiliarId.raven,
+  FamiliarId.toad,
+  FamiliarId.scarab,
+  FamiliarId.salamander,
+  FamiliarId.cat,
+];
+
+/// A simple shopper: the best familiars on offer, then the rune on a
+/// sensible pit, then Mend spells, then tonics with what is left.
 void shopSensibly(RunState run) {
   final shop = run.shop!;
-  for (var i = 0; i < shop.familiarOffers.length; i++) {
+  final slots = [0, 1, 2]..sort((a, b) {
+      int rank(int i) => shop.familiarOffers[i] == null
+          ? 99
+          : shopOrder.indexOf(shop.familiarOffers[i]!);
+      return rank(a) - rank(b);
+    });
+  for (final i in slots) {
     if (shop.familiarOffers[i] != null) run.buyFamiliar(i);
   }
   final rune = shop.runeOffer;
@@ -166,32 +192,63 @@ void shopSensibly(RunState run) {
   for (var i = 0; i < shop.spellOffers.length; i++) {
     if (shop.spellOffers[i] == SpellId.mend) run.buySpell(i);
   }
+  // Keep a little back for the next stall while there is still room to grow.
+  final reserve = run.familiars.length < run.familiarSlots ? 6 : 0;
+  while (run.gold - run.tonicPrice >= reserve) {
+    run.buyTonic();
+  }
+}
+
+/// Which boon the simulated player takes.
+const boonOrder = [
+  BoonId.perch,
+  BoonId.focus,
+  BoonId.vigor,
+  BoonId.feather,
+  BoonId.purse
+];
+
+class RunLog {
+  /// Duels won (runLength = the whole run), feathers burnt, gold left over.
+  int won = 0, feathersUsed = 0, goldLeft = 0;
 }
 
 /// Play a whole run: take a starting familiar, duel, shop, repeat.
-/// Returns how many duels were won (3 = the whole run).
-int playRun(int difficulty, int playerLevel, Random rng,
+RunLog playRun(int difficulty, int playerLevel, Random rng,
     {List<Tally>? perDuel,
-    Rules rules = const Rules(),
+    Rules rules = standardRules,
     FamiliarId? start,
     bool measureChoices = false}) {
   final run = RunState(rng, difficulty, rules);
+  final log = RunLog();
   run.familiars.add(start ?? run.startingChoices().first);
-  for (var i = 0; i < rivals.length; i++) {
-    run.rivalIndex = i;
+  while (true) {
+    final i = run.rivalIndex;
     final d = run.startDuel();
-    final won = playDuel(d, playerLevel, run.rival.level, rng,
+    final won = playDuel(d, playerLevel, run.rival.level, run.rng,
         tally: perDuel?[i],
         spellBook: run.spellBook,
         measureChoices: measureChoices);
-    if (!won) return i;
-    run.finishDuel(d);
-    if (i < rivals.length - 1) {
-      run.openShop();
-      shopSensibly(run);
+    if (!won) {
+      if (run.useFeather()) {
+        log.feathersUsed++;
+        continue;
+      }
+      break;
     }
+    log.won = i + 1;
+    run.finishDuel(d);
+    if (run.lastRival) break;
+    if (run.boonOffer != null) {
+      run.takeBoon(boonOrder.firstWhere((b) => run.boonOffer!.contains(b)));
+    }
+    run.openShop();
+    shopSensibly(run);
+    run.rivalIndex++;
+    run.shop = null;
   }
-  return rivals.length;
+  log.goldLeft = run.gold;
+  return log;
 }
 
 /// Run [job] for seeds 0..n-1 spread over [workers] isolates and merge.

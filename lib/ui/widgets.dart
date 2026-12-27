@@ -259,6 +259,44 @@ class RuneIcon extends StatelessWidget {
   }
 }
 
+class BoonIcon extends StatelessWidget {
+  const BoonIcon(this.id, {super.key, this.size = 44});
+  final BoonId id;
+  final double size;
+  static const _tints = {
+    BoonId.vigor: Pal.blood,
+    BoonId.perch: Pal.pit,
+    BoonId.focus: Pal.sky,
+    BoonId.feather: Pal.ember,
+    BoonId.purse: Pal.gold,
+  };
+  @override
+  Widget build(BuildContext context) {
+    final art = Art.of(id == BoonId.purse ? 'coin' : 'boon_${id.name}');
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _Painter((canvas, s) {
+          if (art != null) {
+            Art.contain(canvas, art, Offset.zero & s);
+            return;
+          }
+          final c = s.center(Offset.zero);
+          wash(canvas, blob(c, s.width * 0.4, s.height * 0.4, id.index + 51),
+              _tints[id]!,
+              alpha: 0.9);
+        }, id),
+        child: art != null
+            ? null
+            : Center(
+                child: Text(boonOf(id).name[0],
+                    style: ink(size * 0.45, color: Pal.paper))),
+      ),
+    );
+  }
+}
+
 class MultBadge extends StatelessWidget {
   const MultBadge(this.mult, {super.key});
   final int mult;

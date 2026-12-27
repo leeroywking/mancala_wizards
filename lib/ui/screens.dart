@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
@@ -12,7 +14,7 @@ import 'widgets.dart';
 const _rules = '''
 Tap one of your pits (the bottom row) to sow its stones one at a time, counter-clockwise.
 
-Every stone that lands in your store, on the right, adds chips to this turn's tally. A plain stone is 1 chip, an ember is 3.
+Every stone that lands in your store, on the right, adds chips to this turn's tally. A plain stone is 1 chip, an ember is 3. A star stone adds +1 mult for the turn. A gold stone pays you 1 gold.
 
 End a sow in your store and you move again, with +1 mult. Chain extra turns to build a big tally before it lands.
 
@@ -24,7 +26,9 @@ When either row runs dry, both wizards sweep the stones left on their own row in
 
 A bright double ring marks a pit that earns an extra turn. A red ring marks a capture.
 
-Familiars and pit runes last the whole run. Spells are used once and do not cost your turn.
+A run is three acts of three duels; the third is a boss who bends a rule. A coin toss decides who moves first, and each board is laid out a little differently.
+
+Familiars and pit runes last the whole run. Spells are used once and do not cost your turn. A Phoenix Feather lets you fight a lost duel again.
 
 New here? The Tutorial on the title screen teaches all of this by doing.''';
 
@@ -55,12 +59,18 @@ class TitleScreen extends StatelessWidget {
                   Text('Mancala Wizards',
                       style: ink(52, height: 1, title: true)),
                   const SizedBox(height: 6),
-                  Text('Sow stones. Bend the rules. Outwit three rivals.',
+                  Text('Sow stones. Bend the rules. Topple the Archmage.',
                       style: ink(18, italic: true)),
                   const SizedBox(height: 22),
+                  if (c.hasSave) ...[
+                    InkButton('Continue your run',
+                        fontSize: 21, onTap: c.continueRun),
+                    const SizedBox(height: 10),
+                  ],
                   Row(children: [
-                    InkButton('Begin a run',
-                        fontSize: 21,
+                    InkButton(c.hasSave ? 'New run' : 'Begin a run',
+                        fontSize: c.hasSave ? 17 : 21,
+                        color: c.hasSave ? Pal.sky : Pal.gold,
                         onTap: () => _chooseDifficulty(context, c)),
                     const SizedBox(width: 14),
                     InkButton('Tutorial',
@@ -198,9 +208,7 @@ class _DuelScreenState extends State<DuelScreen> {
                                 icon: WizardPortrait(
                                     Pal.rivalRobes[rival.hue], rival.hue + 5),
                                 name: '${rival.name} ${rival.title}',
-                                text: rival.twist == Twist.none
-                                    ? 'No special tricks. A fair first duel.'
-                                    : twistText[rival.twist]!),
+                                text: rivalNotes(rival)),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -217,11 +225,11 @@ class _DuelScreenState extends State<DuelScreen> {
                                       Text(rival.name,
                                           style: ink(18, height: 1)),
                                       Text(
-                                          rival.twist == Twist.none
+                                          rival.twists.isEmpty
                                               ? rival.title
-                                              : twistText[rival.twist]!
-                                                  .split(':')
-                                                  .first,
+                                              : rival.twists
+                                                  .map((t) => twistName[t])
+                                                  .join(' · '),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: ink(13, italic: true)),
@@ -255,10 +263,15 @@ class _DuelScreenState extends State<DuelScreen> {
                         if (c.inTutorial)
                           InkButton('Skip',
                               color: Pal.sky, fontSize: 14, onTap: c.toTitle)
-                        else
+                        else ...[
                           Text(
-                              'Duel ${c.run.rivalIndex + 1} of ${rivals.length}',
-                              style: ink(14)),
+                              'Act ${c.run.act + 1}\n'
+                              '${c.run.rivalIndex + 1} of $runLength',
+                              textAlign: TextAlign.center,
+                              style: ink(13, height: 1.05)),
+                          const SizedBox(width: 6),
+                          _MenuButton(c),
+                        ],
                       ],
                     ),
                   ),
@@ -298,13 +311,21 @@ class _DuelScreenState extends State<DuelScreen> {
                             MultBadge(
                                 yourTurn ? v.mult : d.baseMult[0] + v.storm),
                             const SizedBox(width: 10),
-                            for (final f in c.run.familiars)
+                            for (final f in c.inTutorial
+                                ? const <FamiliarId>[]
+                                : c.run.familiars)
                               GestureDetector(
                                 onTap: () => showInfo(context,
                                     icon: FamiliarIcon(f),
                                     name: familiarOf(f).name,
-                                    text: familiarOf(f).text),
-                                child: FamiliarIcon(f, size: 46),
+                                    text: v.asleep == f
+                                        ? '${familiarOf(f).text}\n\nAsleep '
+                                            'until the board is next set.'
+                                        : familiarOf(f).text),
+                                child: Opacity(
+                                  opacity: v.asleep == f ? 0.3 : 1,
+                                  child: FamiliarIcon(f, size: 46),
+                                ),
                               ),
                           ]),
                         ),
@@ -329,7 +350,18 @@ class _DuelScreenState extends State<DuelScreen> {
                                       : null,
                                 ),
                               ),
-                            const SizedBox(width: 12),
+                            if (!c.inTutorial && c.run.feathers > 0) ...[
+                              const SizedBox(width: 10),
+                              GestureDetector(
+                                onTap: () => showInfo(context,
+                                    icon: const BoonIcon(BoonId.feather),
+                                    name: 'Phoenix Feather '
+                                        '×${c.run.feathers}',
+                                    text: boonOf(BoonId.feather).text),
+                                child: const BoonIcon(BoonId.feather, size: 34),
+                              ),
+                            ],
+                            const SizedBox(width: 10),
                             GoldTag(c.run.gold + d.bonusGold),
                           ]),
                         ),
@@ -359,7 +391,11 @@ class _DuelScreenState extends State<DuelScreen> {
                     ] else ...[
                       Text('You earn ${c.lastReward} gold.', style: ink(18)),
                       const SizedBox(height: 12),
-                      InkButton('Visit the stall', onTap: c.toShop),
+                      InkButton(
+                          c.run.boonOffer != null
+                              ? 'Claim a boon'
+                              : 'Visit the stall',
+                          onTap: c.afterWin),
                     ],
                   ],
                 ),
@@ -438,10 +474,25 @@ class ShopScreen extends StatelessWidget {
                   Row(
                     children: [
                       const SizedBox(width: 6),
-                      Text('The Wandering Stall', style: ink(26, title: true)),
-                      const Spacer(),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text('The Wandering Stall',
+                              style: ink(26, title: true)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkButton('Tonic +$tonicHp health (${run.tonicPrice})',
+                          key: const Key('tonic'),
+                          fontSize: 15,
+                          color: Pal.blood,
+                          onTap: run.canBuyTonic
+                              ? () => c.shopAction((r) => r.buyTonic())
+                              : null),
+                      const SizedBox(width: 8),
                       GoldTag(run.gold),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       InkButton('Reroll (${shop.rerollCost})',
                           fontSize: 15,
                           color: Pal.sky,
@@ -524,7 +575,10 @@ class ShopScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                                'Familiars ${run.familiars.length}/$maxFamiliars'
+                                'Health ${run.maxHp}'
+                                '${run.strikeBonus > 0 ? '  ·  strikes +${run.strikeBonus}' : ''}'
+                                '${run.feathers > 0 ? '  ·  feathers ${run.feathers}' : ''}\n'
+                                'Familiars ${run.familiars.length}/${run.familiarSlots}'
                                 '  ·  tap to sell',
                                 style: ink(14)),
                             Wrap(
@@ -592,14 +646,28 @@ class ShopScreen extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                              'Next: ${next.name} ${next.title}\n'
-                              '${next.hp} health. ${twistText[next.twist]}',
+                              '${next.boss ? 'Next, the boss' : 'Next'}: '
+                              '${next.name} ${next.title}\n'
+                              '${next.hp} health'
+                              '${next.twists.isEmpty ? '' : ' · ${next.twists.map((t) => twistName[t]).join(' · ')}'}',
                               style: ink(13, height: 1.15)),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Center(child: InkButton('To the duel', onTap: c.nextDuel)),
+                    Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            InkButton('To the duel', onTap: c.nextDuel),
+                            const SizedBox(width: 8),
+                            _MenuButton(c),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -618,33 +686,283 @@ class EndScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final won = c.phase == Phase.victory;
     final rival = c.run.rival;
+    final feathers = c.run.feathers;
+    final retry = !won && feathers > 0;
     return Paper(
       child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              WizardPortrait(won ? Pal.teal : Pal.rivalRobes[rival.hue],
+                  won ? 2 : rival.hue + 5,
+                  size: 110),
+              Text(won ? 'The tower is yours' : 'Outplayed',
+                  style: ink(44, height: 1.1, title: true)),
+              Text(
+                  won
+                      ? 'All $runLength rivals have yielded on '
+                          '${difficulties[c.run.difficulty].name}.'
+                      : '${rival.name} ${rival.title} wins duel '
+                          '${c.run.rivalIndex + 1} of $runLength.',
+                  style: ink(18, italic: true)),
+              const SizedBox(height: 12),
+              if (retry) ...[
+                InkButton('Burn a Phoenix Feather and fight again',
+                    key: const Key('retry'), fontSize: 20, onTap: c.retryDuel),
+                const SizedBox(height: 8),
+              ],
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                InkButton('New run',
+                    fontSize: retry ? 16 : 20,
+                    color: retry ? Pal.sky : Pal.gold, onTap: () {
+                  c.store.write(null);
+                  c.newRun();
+                }),
+                const SizedBox(width: 12),
+                InkButton('Title', color: Pal.sky, onTap: c.abandon),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a rival brings to the duel, for info cards.
+String rivalNotes(Rival r) => [
+      if (r.boss) 'A boss. Beat them to claim a boon.',
+      '${r.hp} health.',
+      if (r.twists.isEmpty) 'No special tricks.',
+      for (final t in r.twists) '${twistName[t]}: ${twistText[t]}',
+    ].join('\n\n');
+
+/// The card shown before every duel: where you are in the run and who
+/// you are about to face.
+class IntroScreen extends StatelessWidget {
+  const IntroScreen(this.c, {super.key});
+  final RunController c;
+  @override
+  Widget build(BuildContext context) {
+    final run = c.run;
+    final rival = run.rival;
+    final red = darken(Pal.blood, 0.2);
+    return Paper(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 10),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            WizardPortrait(won ? Pal.teal : Pal.rivalRobes[rival.hue],
-                won ? 2 : rival.hue + 5,
-                size: 110),
-            Text(won ? 'The tower is yours' : 'Outplayed',
-                style: ink(44, height: 1.1, title: true)),
-            Text(
-                won
-                    ? 'All three rivals have yielded.'
-                    : '${rival.name} ${rival.title} wins duel '
-                        '${c.run.rivalIndex + 1} of ${rivals.length}.',
-                style: ink(18, italic: true)),
-            const SizedBox(height: 14),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              InkButton('New run', fontSize: 20, onTap: c.newRun),
-              const SizedBox(width: 12),
-              InkButton('Title', color: Pal.sky, onTap: c.toTitle),
-            ]),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < runLength; i++) ...[
+                  if (i > 0 && i % duelsPerAct == 0) const SizedBox(width: 14),
+                  _Pip(
+                      boss: run.rivalAt(i).boss,
+                      done: i < run.rivalIndex,
+                      now: i == run.rivalIndex),
+                ],
+                const SizedBox(width: 14),
+                _MenuButton(c),
+              ],
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Center(
+                      child: LayoutBuilder(
+                        builder: (context, box) => WizardPortrait(
+                            Pal.rivalRobes[rival.hue], rival.hue + 5,
+                            size: min(box.maxHeight, box.maxWidth) * 0.92),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                                rival.boss
+                                    ? (run.lastRival
+                                        ? 'The final duel'
+                                        : 'Boss of act ${run.act + 1}')
+                                    : 'Act ${run.act + 1}  ·  duel '
+                                        '${run.rivalIndex + 1} of $runLength',
+                                style: ink(16,
+                                    italic: true,
+                                    color: rival.boss ? red : Pal.ink)),
+                            Text('${rival.name} ${rival.title}',
+                                style: ink(34, height: 1.05, title: true)),
+                            const SizedBox(height: 2),
+                            Text('${rival.hp} health against your ${run.maxHp}',
+                                style: ink(17)),
+                            const SizedBox(height: 4),
+                            if (rival.twists.isEmpty)
+                              Text('No special tricks.',
+                                  style: ink(16, italic: true)),
+                            for (final t in rival.twists)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text.rich(
+                                  TextSpan(children: [
+                                    TextSpan(
+                                        text: '${twistName[t]}  ',
+                                        style: ink(18, color: red)),
+                                    TextSpan(
+                                        text: twistText[t], style: ink(16)),
+                                  ]),
+                                ),
+                              ),
+                            const SizedBox(height: 10),
+                            InkButton('Duel!',
+                                fontSize: 21, onTap: c.beginDuel),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+class _Pip extends StatelessWidget {
+  const _Pip({required this.boss, required this.done, required this.now});
+  final bool boss, done, now;
+  @override
+  Widget build(BuildContext context) {
+    final size = boss ? 22.0 : 15.0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done
+              ? Pal.teal
+              : now
+                  ? Pal.gold
+                  : Pal.paper,
+          border: Border.all(
+              color: boss ? darken(Pal.blood, 0.2) : Pal.ink,
+              width: now ? 2.4 : 1.2),
+        ),
+      ),
+    );
+  }
+}
+
+/// Choose one of three boons after a boss falls.
+class BoonScreen extends StatelessWidget {
+  const BoonScreen(this.c, {super.key});
+  final RunController c;
+  @override
+  Widget build(BuildContext context) => Paper(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(40, 10, 40, 14),
+          child: Column(
+            children: [
+              Text('The boss leaves a boon behind',
+                  style: ink(28, title: true)),
+              const SizedBox(height: 6),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final b in c.run.boonOffer ?? const <BoonId>[])
+                      Expanded(
+                        child: _OfferCard(
+                          icon: BoonIcon(b, size: 70),
+                          name: boonOf(b).name,
+                          text: boonOf(b).text,
+                          button: 'Take',
+                          onTap: () => c.takeBoon(b),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Opens the pause menu: carry on, save and leave, or give up the run.
+class _MenuButton extends StatelessWidget {
+  const _MenuButton(this.c);
+  final RunController c;
+  @override
+  Widget build(BuildContext context) => InkButton('Menu',
+      key: const Key('menu'),
+      color: Pal.sky,
+      fontSize: 14,
+      onTap: () => showDialog<void>(
+            context: context,
+            barrierColor: Pal.ink.withValues(alpha: 0.35),
+            builder: (ctx) => Center(
+              child: Material(
+                type: MaterialType.transparency,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      color: Pal.paper,
+                      borderRadius: BorderRadius.circular(18)),
+                  child: WashCard(
+                    color: Pal.paper,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 26, vertical: 10),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Paused', style: ink(26, title: true)),
+                          Text(
+                              '${difficulties[c.run.difficulty].name}  ·  '
+                              'duel ${c.run.rivalIndex + 1} of $runLength',
+                              style: ink(14, italic: true)),
+                          const SizedBox(height: 8),
+                          InkButton('Back to the game',
+                              onTap: () => Navigator.of(ctx).pop()),
+                          const SizedBox(height: 6),
+                          InkButton('Save and quit to title',
+                              key: const Key('saveQuit'),
+                              color: Pal.sky,
+                              fontSize: 15, onTap: () {
+                            Navigator.of(ctx).pop();
+                            c.toTitle();
+                          }),
+                          const SizedBox(height: 6),
+                          InkButton('Give up this run',
+                              key: const Key('giveUp'),
+                              color: Pal.blood,
+                              fontSize: 15, onTap: () {
+                            Navigator.of(ctx).pop();
+                            c.abandon();
+                          }),
+                          const SizedBox(height: 4),
+                          Text('A duel in progress restarts when you return.',
+                              style: ink(12, italic: true)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ));
 }
 
 /// The teacher's panel during scripted lessons: what to do, then what

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -9,13 +10,37 @@ import '../core/duel.dart';
 import '../core/run.dart';
 import 'tutorial.dart';
 
-enum Phase { title, pick, duel, won, shop, victory, defeat }
+enum Phase { title, pick, intro, duel, won, boon, shop, victory, defeat }
+
+/// Where the run in progress is kept between sessions.
+abstract class SaveStore {
+  String? read();
+  void write(String? data);
+}
+
+class MemoryStore implements SaveStore {
+  String? data;
+  @override
+  String? read() => data;
+  @override
+  void write(String? d) => data = d;
+}
 
 /// Owns the run and plays duel events back to the screen one at a time.
 class RunController extends ChangeNotifier {
-  RunController({Random? rng, this.speed = 1}) : _rng = rng ?? Random();
+  RunController(
+      {Random? rng,
+      this.speed = 1,
+      SaveStore? store,
+      this.rules = standardRules})
+      : _rng = rng ?? Random(),
+        store = store ?? MemoryStore();
 
   final Random _rng;
+  final SaveStore store;
+
+  /// Rules for new runs. Tests pass plain `Rules()` for a fixed board.
+  final Rules rules;
 
   /// Playback speed multiplier for delays. 0 makes everything instant.
   double speed;
@@ -66,10 +91,52 @@ class RunController extends ChangeNotifier {
     this.difficulty = difficulty ?? this.difficulty;
     lesson = null;
     _tutor = null;
-    run = RunState(_rng, this.difficulty);
+    run = RunState(_rng, this.difficulty, rules);
     picks = run.startingChoices();
     phase = Phase.pick;
     notifyListeners();
+  }
+
+  bool get hasSave => store.read() != null;
+
+  void _save() {
+    if (inTutorial) return;
+    store.write(jsonEncode({
+      'phase': phase == Phase.shop
+          ? 'shop'
+          : phase == Phase.boon
+              ? 'boon'
+              : 'intro',
+      'run': run.toJson()
+    }));
+  }
+
+  /// Pick up the saved run at the last stall, boon or duel start.
+  void continueRun() {
+    final data = store.read();
+    if (data == null) return;
+    try {
+      final j = jsonDecode(data) as Map<String, dynamic>;
+      run = RunState.fromJson(j['run']);
+      difficulty = run.difficulty;
+      lesson = null;
+      _tutor = null;
+      phase = j['phase'] == 'shop' && run.shop != null
+          ? Phase.shop
+          : j['phase'] == 'boon' && run.boonOffer != null
+              ? Phase.boon
+              : Phase.intro;
+    } catch (_) {
+      // A save from an older version that no longer fits: drop it.
+      store.write(null);
+    }
+    notifyListeners();
+  }
+
+  /// Give up the run in progress and go back to the title.
+  void abandon() {
+    store.write(null);
+    toTitle();
   }
 
   void startTutorial() {
@@ -114,17 +181,30 @@ class RunController extends ChangeNotifier {
 
   void pickFamiliar(FamiliarId f) {
     run.familiars.add(f);
-    _beginDuel();
+    _toIntro();
   }
 
-  void _beginDuel() {
-    duel = run.startDuel();
-    view = duel!.snap();
+  void _toIntro() {
+    phase = Phase.intro;
+    _save();
+    notifyListeners();
+  }
+
+  /// Leave the intro card and start the duel against the current rival.
+  void beginDuel() {
+    final d = duel = run.startDuel();
+    view = d.snap();
     targeting = null;
     busy = false;
-    banner = 'Your move. Tap one of your pits.';
     bannerSide = 0;
     phase = Phase.duel;
+    if (d.current == 1) {
+      banner = '${rival.name} moves first.';
+      bannerSide = 1;
+      _act(() => const []);
+    } else {
+      banner = 'You move first. Tap one of your pits.';
+    }
     notifyListeners();
   }
 
@@ -205,8 +285,10 @@ class RunController extends ChangeNotifier {
     } else if (d.winner == 0) {
       lastReward = run.finishDuel(d);
       phase = run.lastRival ? Phase.victory : Phase.won;
+      if (run.lastRival) store.write(null);
     } else if (d.winner == 1) {
       phase = Phase.defeat;
+      if (run.feathers == 0) store.write(null);
     } else if (banner.isEmpty || bannerSide == 1) {
       banner = 'Your move.';
       bannerSide = 0;
@@ -248,21 +330,45 @@ class RunController extends ChangeNotifier {
       ? Future<void>.value()
       : Future<void>.delayed(Duration(milliseconds: (ms / speed).round()));
 
+  /// After a won duel: a boon first if a boss just fell, else the stall.
+  void afterWin() {
+    if (run.boonOffer != null) {
+      phase = Phase.boon;
+      _save();
+      notifyListeners();
+    } else {
+      toShop();
+    }
+  }
+
+  void takeBoon(BoonId b) {
+    run.takeBoon(b);
+    toShop();
+  }
+
   void toShop() {
     run.openShop();
     phase = Phase.shop;
+    _save();
     notifyListeners();
   }
 
   void shopAction(void Function(RunState r) f) {
     f(run);
+    _save();
     notifyListeners();
   }
 
   void nextDuel() {
     run.rivalIndex++;
     run.shop = null;
-    _beginDuel();
+    _toIntro();
+  }
+
+  /// Burn a Phoenix Feather after a defeat and fight the same rival again.
+  void retryDuel() {
+    if (!run.useFeather()) return;
+    _toIntro();
   }
 
   void toTitle() {

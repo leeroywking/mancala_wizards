@@ -58,7 +58,7 @@ def square(im):
     return out
 
 
-SIZES = {"wiz": 360, "fam": 256, "stone": 112, "spell": 192, "rune": 160, "coin": 96, "pit": 288, "store": 560}
+SIZES = {"wiz": 360, "fam": 256, "stone": 112, "spell": 192, "rune": 160, "coin": 96, "boon": 192, "pit": 288, "store": 560}
 
 
 def recolour(im, hue, sat=1.0, val=1.0):
@@ -100,7 +100,9 @@ def main():
             if k in ("stone_" + t for t in TINTS):
                 continue  # made from the blue stone below
             # Pale glass stones have faint outlines: seal harder so they stay solid.
-            c = trim(cutout(im, seal=45) if kind in ("stone", "coin") else cutout(im))
+            # A white animal on grainy paper needs a looser idea of "white".
+            tol = {"fam_hare": 40}.get(k, 22)
+            c = trim(cutout(im, seal=45) if kind in ("stone", "coin") else cutout(im, tol=tol))
             if kind not in ("store",):
                 c = square(c)
             fit(c, SIZES[kind]).save(out / f"{k}.png", optimize=True)

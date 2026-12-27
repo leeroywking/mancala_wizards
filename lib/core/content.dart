@@ -11,7 +11,12 @@ enum FamiliarId {
   snail,
   salamander,
   rat,
-  drake
+  drake,
+  hare,
+  magpie,
+  hedgehog,
+  bat,
+  scarab
 }
 
 class Familiar {
@@ -40,16 +45,30 @@ const familiars = <FamiliarId, Familiar>{
   FamiliarId.salamander: Familiar(
       FamiliarId.salamander,
       'Salamander',
-      'Whenever the board is set, 6 of your stones become embers '
-          '(worth 3 chips to whoever stores them).',
+      'Whenever the board is set, 6 of your stones become embers. '
+          'Embers you store are worth 6 chips, not 3.',
       5),
   FamiliarId.rat: Familiar(
       FamiliarId.rat,
       'Pack Rat',
-      '+1 chip on every strike for every 2 captures you have made this run.',
+      '+1 chip on every strike for every 3 captures you have made this run.',
       6),
   FamiliarId.drake: Familiar(FamiliarId.drake, 'Storm Drake',
       'Doubles your mult on a turn with 2 or more extra turns.', 7),
+  FamiliarId.hare: Familiar(
+      FamiliarId.hare,
+      'Star Hare',
+      'A star stone appears in your last pit whenever the board is set. '
+          'Stars you store give +2 mult, not +1.',
+      5),
+  FamiliarId.magpie: Familiar(FamiliarId.magpie, 'Magpie',
+      '+3 chips for every ember, star or gold stone you store.', 5),
+  FamiliarId.hedgehog: Familiar(FamiliarId.hedgehog, 'Bristle Hedgehog',
+      'Every rival strike deals 2 less damage.', 6),
+  FamiliarId.bat: Familiar(
+      FamiliarId.bat, 'Dusk Bat', 'Heal 5 health every time you capture.', 5),
+  FamiliarId.scarab: Familiar(FamiliarId.scarab, 'Rune Scarab',
+      '+1 mult for every 2 runes carved in your pits.', 6),
 };
 
 enum SpellId { gust, kindle, mend, mirror }
@@ -93,13 +112,35 @@ const runes = <RuneId, Rune>{
       RuneId.ward, 'Warding Rune', 'Stones in this pit cannot be captured.', 4),
 };
 
-/// A rival's signature rule.
-enum Twist { none, brambles, tempest }
+/// Rules a rival bends. Bosses have a signature twist; later rivals may
+/// carry a random one.
+enum Twist { brambles, tempest, stoneskin, leech, lullaby, fury, quick, hoard }
+
+const stoneskinLimit = 4;
+const furyMult = 2;
+
+const twistName = <Twist, String>{
+  Twist.brambles: 'Brambles',
+  Twist.tempest: 'Tempest',
+  Twist.stoneskin: 'Stoneskin',
+  Twist.leech: 'Leech',
+  Twist.lullaby: 'Lullaby',
+  Twist.fury: 'Fury',
+  Twist.quick: 'Quick',
+  Twist.hoard: 'Hoard',
+};
 
 const twistText = <Twist, String>{
-  Twist.none: '',
-  Twist.brambles: 'Brambles: her captures are worth double chips.',
-  Twist.tempest: 'Tempest: his extra turns add +2 mult.',
+  Twist.brambles: 'This rival\'s captures are worth double chips.',
+  Twist.tempest: 'This rival\'s extra turns add +2 mult.',
+  Twist.stoneskin:
+      'Your strikes of $stoneskinLimit damage or less are shrugged off.',
+  Twist.leech: 'This rival heals for half the damage it deals.',
+  Twist.lullaby:
+      'Each time the board is set, one of your familiars falls asleep.',
+  Twist.fury: 'Below half health, this rival gains +$furyMult mult.',
+  Twist.quick: 'This rival always moves first.',
+  Twist.hoard: 'This rival\'s pits start with one more stone each.',
 };
 
 class Rival {
@@ -110,36 +151,122 @@ class Rival {
 
   /// Skill, as an index into `aiLevels` (0 = Fumbler .. 5 = Master).
   final int level;
-  final int hue;
-  final Twist twist;
-  const Rival(this.name, this.title, this.hp, this.mult, this.level, this.hue,
-      [this.twist = Twist.none]);
 
-  Rival tuned(int level, double hpScale) => Rival(
-      name, title, (hp * hpScale / 5).round() * 5, mult, level, hue, twist);
+  /// Which portrait and robe colour to draw.
+  final int hue;
+  final List<Twist> twists;
+  final bool boss;
+  const Rival(this.name, this.title, this.hp, this.mult, this.level, this.hue,
+      {this.twists = const [], this.boss = false});
+
+  bool has(Twist t) => twists.contains(t);
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'title': title,
+        'hp': hp,
+        'mult': mult,
+        'level': level,
+        'hue': hue,
+        'twists': [for (final t in twists) t.name],
+        'boss': boss,
+      };
+
+  factory Rival.fromJson(Map<String, dynamic> j) =>
+      Rival(j['name'], j['title'], j['hp'], j['mult'], j['level'], j['hue'],
+          twists: [for (final t in j['twists']) Twist.values.byName(t)],
+          boss: j['boss']);
 }
 
-const rivals = <Rival>[
-  Rival('Brindle', 'the Apprentice', 60, 1, 1, 0),
-  Rival('Morwen', 'the Hedge-witch', 130, 1, 2, 1, Twist.brambles),
-  Rival('Quillon', 'the Archmage', 210, 1, 3, 2, Twist.tempest),
+/// A wizard who can turn up in a run, before health and skill are set.
+class Sheet {
+  final String name;
+  final String title;
+  final int hue;
+  final List<Twist> twists;
+  const Sheet(this.name, this.title, this.hue, [this.twists = const []]);
+}
+
+const regulars = <Sheet>[
+  Sheet('Brindle', 'the Apprentice', 0),
+  Sheet('Pip', 'the Pond-witch', 4),
+  Sheet('Garrick', 'the Tinker', 5),
+  Sheet('Odalys', 'the Star-reader', 6),
+  Sheet('Thistle', 'the Trickster', 7),
+  Sheet('Bram', 'the Bog Hermit', 8),
 ];
 
-/// How hard a run is: the skill of each rival in turn and their health.
+const bosses = <Sheet>[
+  Sheet('Morwen', 'the Hedge-witch', 1, [Twist.brambles]),
+  Sheet('Grimsby', 'the Stone Warden', 9, [Twist.stoneskin]),
+  Sheet('Vesper', 'the Pale Countess', 10, [Twist.leech]),
+  Sheet('Nyx', 'the Dream-eater', 11, [Twist.lullaby]),
+];
+
+const finalBoss =
+    Sheet('Quillon', 'the Archmage', 2, [Twist.tempest, Twist.fury]);
+
+/// Twists an ordinary rival may pick up in the later acts.
+const minorTwists = [Twist.quick, Twist.hoard, Twist.brambles, Twist.tempest];
+
+const acts = 3;
+const duelsPerAct = 3;
+const runLength = acts * duelsPerAct;
+
+/// Rival health at each step of the run, before the difficulty's scale.
+const seatHp = <int>[35, 50, 75, 95, 115, 155, 175, 205, 270];
+
+/// How hard a run is: rival skill at each step of the run, and their health.
 class Difficulty {
   final String name;
   final String blurb;
   final List<int> levels;
   final double hpScale;
-  const Difficulty(this.name, this.blurb, this.levels, this.hpScale);
+
+  /// Phoenix Feathers (second chances) you start the run with.
+  final int feathers;
+  const Difficulty(this.name, this.blurb, this.levels, this.hpScale,
+      [this.feathers = 1]);
 }
 
 const difficulties = <Difficulty>[
-  Difficulty('Novice', 'Rivals fumble. Learn the ropes.', [0, 0, 1], 0.8),
-  Difficulty('Apprentice', 'Rivals make plenty of mistakes.', [0, 1, 2], 1.0),
-  Difficulty('Adept', 'Rivals play a sound game.', [1, 2, 3], 1.0),
-  Difficulty('Archmage', 'Rivals plan ahead and punish slips.', [2, 4, 5], 1.0),
+  Difficulty('Novice', 'Rivals fumble. Learn the ropes.',
+      [0, 0, 1, 0, 1, 1, 1, 1, 2], 0.8),
+  Difficulty('Apprentice', 'Rivals make plenty of mistakes.',
+      [0, 1, 1, 1, 1, 2, 2, 2, 3], 1.0),
+  Difficulty(
+      'Adept', 'Rivals play a sound game.', [1, 1, 2, 2, 2, 3, 3, 3, 4], 1.0),
+  Difficulty('Archmage', 'Rivals plan ahead and punish slips.',
+      [2, 2, 3, 3, 4, 4, 4, 4, 5], 1.0),
+  Difficulty('Legend', 'Masters with deeper health. No feather.',
+      [3, 4, 4, 4, 5, 5, 5, 5, 5], 1.25, 0),
 ];
+
+/// Permanent rewards for beating a boss.
+enum BoonId { vigor, perch, focus, feather, purse }
+
+class Boon {
+  final BoonId id;
+  final String name;
+  final String text;
+  const Boon(this.id, this.name, this.text);
+}
+
+const vigorHp = 20;
+const focusDamage = 3;
+const purseGold = 15;
+
+const boons = <BoonId, Boon>{
+  BoonId.vigor:
+      Boon(BoonId.vigor, 'Vigor', '+$vigorHp maximum health for the run.'),
+  BoonId.perch:
+      Boon(BoonId.perch, 'Spare Perch', 'Room for one more familiar.'),
+  BoonId.focus:
+      Boon(BoonId.focus, 'Focus', 'Every strike you land deals +$focusDamage.'),
+  BoonId.feather: Boon(BoonId.feather, 'Phoenix Feather',
+      'Once, when you lose a duel, fight it again.'),
+  BoonId.purse: Boon(BoonId.purse, 'Fat Purse', '+$purseGold gold right now.'),
+};
 
 /// Tunable rules, so the simulator can compare variants without code edits.
 class Rules {
@@ -153,17 +280,42 @@ class Rules {
 
   /// Whether the rival moves first.
   final bool rivalFirst;
+
+  /// Toss a coin for who moves first (a Quick rival still always does).
+  final bool coinFlip;
+
+  /// Stones shuffled between pits on each side whenever the board is set.
+  final int scatter;
+
+  /// Special stones (ember, star, gold) scattered on each side at each set.
+  final int wild;
+
+  /// Mult a wizard gains while under a third of their health.
+  final int lastStand;
+
+  /// Scales every rival's health (for tuning in the simulator).
+  final double rivalHp;
   const Rules(
       {this.stonesPerPit = 4,
       this.stormStep = 1,
       this.sweepScale = 1,
-      this.rivalFirst = false});
+      this.rivalFirst = false,
+      this.coinFlip = false,
+      this.scatter = 0,
+      this.wild = 0,
+      this.lastStand = 0,
+      this.rivalHp = 1});
 }
 
+/// The rules the game ships with. Tuned with `tools/sim.dart variants`.
+const standardRules = Rules(coinFlip: true, scatter: 10, wild: 2);
+
 const playerMaxHp = 80;
+const tonicHp = 5;
 const maxFamiliars = 4;
 const maxSpells = 3;
 
 Familiar familiarOf(FamiliarId id) => familiars[id]!;
 Spell spellOf(SpellId id) => spells[id]!;
 Rune runeOf(RuneId id) => runes[id]!;
+Boon boonOf(BoonId id) => boons[id]!;

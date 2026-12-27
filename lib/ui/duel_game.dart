@@ -4,7 +4,6 @@ import 'package:flame/components.dart' hide Snapshot;
 import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:flame/particles.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
@@ -13,17 +12,18 @@ import '../core/content.dart';
 import '../core/duel.dart';
 import '../game/run_controller.dart';
 import 'art.dart';
+import 'fx/spell_fx.dart';
 import 'watercolor.dart';
 
 const fontFamily = 'Hand';
 
-/// The Flame scene for a duel: the board, stones, floating numbers, sparks.
+/// The Flame scene for a duel: the board, stones, floating numbers, spells.
 class DuelGame extends FlameGame {
   DuelGame(this.controller);
 
   final RunController controller;
   late final BoardComponent board;
-  final _rng = Random();
+  Spot? _hand; // where the sowing hand last was
 
   @override
   Color backgroundColor() => const Color(0x00000000);
@@ -43,11 +43,29 @@ class DuelGame extends FlameGame {
   void _onEvent(DuelEvent e) {
     if (!isLoaded) return;
     final centre = Offset(size.x / 2, size.y / 2);
+    final fx = board.fx;
+    final r = board.pitRadius;
     switch (e.type) {
-      case EvType.pickup || EvType.drop:
+      case EvType.pickup:
         board.flash(e.spot!);
+        fx.pickup(board.centreOf(e.spot!), e.side, r);
+        _hand = e.spot;
+      case EvType.drop:
+        final to = e.spot!;
+        board.flash(to);
+        fx.sow(board.centreOf(_hand ?? to), board.centreOf(to), e.side, r,
+            to.isStore);
+        _hand = to;
       case EvType.capture:
-        board.flash(Spot.store(e.side));
+        final store = Spot.store(e.side);
+        board.flash(store);
+        fx.capture(
+            board.centreOf(e.spot!),
+            board.centreOf(Board.opposite(e.spot!)),
+            board.centreOf(store),
+            e.side,
+            e.amount,
+            r);
         _float(e.text, board.centreOf(e.spot!), Pal.ink, 20);
       case EvType.tally:
         if (e.spot != null) {
@@ -56,18 +74,49 @@ class DuelGame extends FlameGame {
         }
       case EvType.score:
         board.strike(e.text, e.side);
-        _sparks(board.centreOf(Spot.store(1 - e.side)),
-            e.side == 0 ? Pal.gold : Pal.blood, 10 + min(e.amount, 50));
+        fx.strike(board.centreOf(Spot.store(e.side)), e.side, e.amount);
       case EvType.extraTurn:
         _float('Extra turn!', centre + const Offset(0, -34), Pal.gold, 20);
-      case EvType.sweep || EvType.refill:
-        break; // told in the banner
+        fx.extraTurn(board.centreOf(Spot.store(e.side)), board.storeRx * 1.25,
+            board.storeRy * 1.02);
+      case EvType.sweep:
+        // The snapshot is already swept: send a wisp home from every pit.
+        for (var side = 0; side < 2; side++) {
+          final home = board.centreOf(Spot.store(side));
+          for (var i = 0; i < Board.pitsPerSide; i++) {
+            final at = board.centreOf(Spot(side, i));
+            final col = SpellFx.sideColor(side);
+            fx.bloom(at, lighten(col, 0.2), r, delay: i * 0.05, life: 0.6);
+            fx.drift(at, home, lighten(col, 0.35), r * 0.6, delay: i * 0.05);
+          }
+          fx.bloom(home, Pal.gold, r * 1.3, delay: 0.7);
+        }
+      case EvType.refill:
+        // Fresh stones bloom into every pit, and the storm swells.
+        for (var side = 0; side < 2; side++) {
+          for (var i = 0; i < Board.pitsPerSide; i++) {
+            final at = board.centreOf(Spot(side, i));
+            final col = side == 0 ? i : Board.pitsPerSide - 1 - i;
+            fx.bloom(at, Pal.sky, r * 1.1, delay: col * 0.05);
+            fx.stars(at, Pal.gold, 1, spread: r * 0.7, delay: col * 0.05);
+          }
+        }
+        fx.stormGrows();
       case EvType.spell:
         final at = e.spot == null ? centre : board.centreOf(e.spot!);
         _float(e.text, at, Pal.teal, 22);
-        _sparks(at, Pal.sky, 14);
-      case EvType.turn || EvType.win:
-        break;
+        var col = Pal.sky;
+        for (final id in SpellId.values) {
+          if (e.text.startsWith(spellOf(id).name)) col = spellColors[id] ?? col;
+        }
+        // A spell with no pit works on the caster: bloom by their own bar,
+        // well clear of the tally.
+        fx.spell(
+            e.spot == null ? Offset(size.x * 0.27, size.y - 8) : at, col, r);
+      case EvType.win:
+        fx.win(board.centreOf(Spot.store(e.side)), e.side);
+      case EvType.turn:
+        _hand = null;
     }
   }
 
@@ -99,33 +148,6 @@ class DuelGame extends FlameGame {
           EffectController(duration: 1.3, curve: Curves.easeOut)))
       ..add(RemoveEffect(delay: 1.3)));
   }
-
-  void _sparks(Offset at, Color color, int count) {
-    add(ParticleSystemComponent(
-      priority: 9,
-      particle: Particle.generate(
-        count: count,
-        lifespan: 0.7,
-        generator: (i) {
-          final a = _rng.nextDouble() * 2 * pi;
-          final v = 40 + _rng.nextDouble() * 110;
-          return AcceleratedParticle(
-            position: Vector2(at.dx, at.dy),
-            speed: Vector2(cos(a) * v, sin(a) * v),
-            acceleration: Vector2(0, 160),
-            child: ComputedParticle(
-              renderer: (canvas, p) => canvas.drawCircle(
-                Offset.zero,
-                3.5 * (1 - p.progress),
-                Paint()
-                  ..color = color.withValues(alpha: 0.8 * (1 - p.progress)),
-              ),
-            ),
-          );
-        },
-      ),
-    ));
-  }
 }
 
 class BoardComponent extends PositionComponent with TapCallbacks {
@@ -136,7 +158,14 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   Spot? _flash;
   double _flashT = 0;
 
+  /// Spell effects, painted in with the board so they sit under the numbers.
+  final fx = SpellFx();
+  double get pitRadius => _pitR;
+  double get storeRx => _storeW * 0.36;
+  double get storeRy => _body.height * 0.36;
+
   Rect _body = Rect.zero;
+  Path _bodyPath = Path();
   double _pitR = 10, _colW = 10, _storeW = 10;
   final _labels = <String, TextPainter>{};
 
@@ -148,6 +177,10 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     _storeW = _body.width * 0.125;
     _colW = (_body.width - 2 * _storeW) / Board.pitsPerSide;
     _pitR = min(_colW * 0.44, _body.height * 0.2);
+    _bodyPath = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          _body.deflate(2), Radius.circular(_body.height * 0.22)));
+    fx.resize(size.x, size.y, _body);
   }
 
   String? _strike;
@@ -169,6 +202,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   @override
   void update(double dt) {
     _time += dt;
+    fx.update(dt);
     if (_flashT > 0) _flashT = max(0, _flashT - dt);
     if (_strikeT > 0) _strikeT = max(0, _strikeT - dt);
   }
@@ -235,9 +269,13 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     if (v == null) return;
     final b = v.board;
 
-    final body = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-          _body.deflate(2), Radius.circular(_body.height * 0.22)));
+    // A heavy strike makes the whole board settle for a moment. Only the
+    // picture moves: taps still land where the pits really are.
+    final shake = fx.shake;
+    canvas.save();
+    canvas.translate(shake.dx, shake.dy);
+
+    final body = _bodyPath;
     final wood = Art.of('wood');
     if (wood != null) {
       canvas.save();
@@ -254,18 +292,15 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       wash(canvas, body, Pal.wood, alpha: 0.78, edge: 3);
     }
     inkLine(canvas, body, width: 1.4, alpha: 0.55);
+    fx.paintStorm(canvas, v.storm, body);
     final pitArt = Art.of('pit');
     final storeArt = Art.of('store');
 
     final pulse = 0.5 + 0.5 * sin(_time * 3.2);
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-
+    // Wood first: stores, pits and the enchantment on the pits you may play.
+    final srx = storeRx, sry = storeRy;
     for (var side = 0; side < 2; side++) {
-      // Stores.
       final sc = centreOf(Spot.store(side));
-      final srx = _storeW * 0.36, sry = _body.height * 0.36;
       if (storeArt != null) {
         Art.contain(canvas, storeArt,
             Rect.fromCenter(center: sc, width: srx * 2.5, height: sry * 2.35),
@@ -274,6 +309,27 @@ class BoardComponent extends PositionComponent with TapCallbacks {
         final sp = blob(sc, srx, sry, 40 + side, wobble: 0.04, points: 12);
         wash(canvas, sp, Pal.pit, alpha: 0.6, edge: 2.2);
       }
+      for (var i = 0; i < Board.pitsPerSide; i++) {
+        final pc = centreOf(Spot(side, i));
+        if (pitArt != null) {
+          Art.contain(canvas, pitArt,
+              Rect.fromCircle(center: pc, radius: _pitR * 1.16));
+        } else {
+          final pp = blob(pc, _pitR, _pitR * 0.96, side * 10 + i, wobble: 0.05);
+          wash(canvas, pp, Pal.pit, alpha: 0.62, edge: 2.2);
+        }
+        if (side == 0 && c.playerCanAct) {
+          final targeting = c.targeting != null;
+          final on = targeting ? _canTarget(i) : c.canTap(i);
+          if (on) _enchant(canvas, pc, i, targeting ? -1 : _hints(v)[i], pulse);
+        }
+      }
+    }
+
+    // Pigment soaking into the wood, then the stones, then light in the air.
+    fx.paintUnder(canvas);
+    for (var side = 0; side < 2; side++) {
+      final sc = centreOf(Spot.store(side));
       final store = b.stores[side];
       final shown = min(store.length, 40);
       for (var k = 0; k < shown; k++) {
@@ -286,62 +342,38 @@ class BoardComponent extends PositionComponent with TapCallbacks {
             Spot.store(side),
             k == shown - 1);
       }
-      final lc = Offset(sc.dx + (side == 0 ? -1 : 1) * srx * 1.35,
-          sc.dy + (side == 0 ? 1 : -1) * sry * 0.95);
-      wash(canvas, blob(lc, 13, 12, 90 + side), Pal.paper, alpha: 0.92);
-      _label(canvas, '${store.length}', lc, 15, bold: true);
-
-      // Pits.
       for (var i = 0; i < Board.pitsPerSide; i++) {
         final spot = Spot(side, i);
         final pc = centreOf(spot);
-        if (pitArt != null) {
-          Art.contain(canvas, pitArt,
-              Rect.fromCircle(center: pc, radius: _pitR * 1.16));
-        } else {
-          final pp = blob(pc, _pitR, _pitR * 0.96, side * 10 + i, wobble: 0.05);
-          wash(canvas, pp, Pal.pit, alpha: 0.62, edge: 2.2);
-        }
         final stones = b.pits[side][i];
-
-        if (side == 0 && c.playerCanAct) {
-          final targeting = c.targeting != null;
-          final on = targeting ? _canTarget(i) : c.canTap(i);
-          if (on) {
-            // Gold ring: playable. Bright double ring: earns an extra turn.
-            // Red ring: captures.
-            final hint = targeting ? 0 : _hints(v)[i];
-            final col = targeting
-                ? Pal.teal
-                : hint == 2
-                    ? Pal.blood
-                    : Pal.gold;
-            canvas.drawPath(
-                blob(pc, _pitR + 3, _pitR + 2, i + 60, wobble: 0.04),
-                ring
-                  ..strokeWidth = hint == 0 ? 3 : 4.5
-                  ..color = col.withValues(
-                      alpha: (hint == 0 ? 0.4 : 0.7) + 0.3 * pulse));
-            if (hint == 1) {
-              canvas.drawPath(
-                  blob(pc, _pitR + 9, _pitR + 8, i + 61, wobble: 0.04),
-                  ring
-                    ..strokeWidth = 2.5
-                    ..color = Pal.gold.withValues(alpha: 0.5 + 0.4 * pulse));
-            }
-          }
-        }
-
         for (var k = 0; k < stones.length; k++) {
           final o = stoneSlot(k, stones.length);
           _stone(canvas, pc + o * (_pitR * 0.8) + Offset(0, -_pitR * 0.06),
               stones[k], k + i * 7, spot, k == stones.length - 1);
         }
+      }
+    }
+    fx.paintMotes(canvas);
+    fx.paintOver(canvas);
+
+    // Numbers and runes go on last so no spell can hide them.
+    for (var side = 0; side < 2; side++) {
+      final sc = centreOf(Spot.store(side));
+      final lc = Offset(sc.dx + (side == 0 ? -1 : 1) * srx * 1.35,
+          sc.dy + (side == 0 ? 1 : -1) * sry * 0.95);
+      wash(canvas, blob(lc, 13, 12, 90 + side), Pal.paper, alpha: 0.92);
+      _label(canvas, '${b.stores[side].length}', lc, 15, bold: true);
+      for (var i = 0; i < Board.pitsPerSide; i++) {
+        final pc = centreOf(Spot(side, i));
         final ly = side == 0 ? pc.dy + _pitR + 9 : pc.dy - _pitR - 9;
-        _label(canvas, '${stones.length}', Offset(pc.dx, ly), 14);
+        _label(canvas, '${b.pits[side][i].length}', Offset(pc.dx, ly), 14);
         final rune = side == 0 ? c.duel?.runes[i] : null;
         if (rune != null) {
           final rc = pc + Offset(_pitR * 0.8, _pitR * 0.75);
+          // The carving breathes.
+          final breath = 0.5 + 0.5 * sin(_time * 1.7 + i * 1.3);
+          fx.glow(canvas, rc, 17 + 3 * breath,
+              lighten(runeColors[rune] ?? Pal.gold, 0.3), 0.6 + 0.9 * breath);
           final runeArt = Art.of('rune_${rune.name}');
           if (runeArt != null) {
             Art.contain(
@@ -371,6 +403,50 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       _label(canvas, '${v.bank} × ${v.mult}', _body.center, 28,
           bold: true,
           color: darken(v.current == 0 ? Pal.teal : Pal.blood, 0.35));
+    }
+    canvas.restore();
+  }
+
+  final _ring = Paint()..style = PaintingStyle.stroke;
+
+  /// The glow on a pit you may play. [hint] 0: a plain gold ring. 1: earns an
+  /// extra turn, a bright double ring with stars circling. 2: captures, a red
+  /// ring. -1: a spell target, teal.
+  void _enchant(Canvas canvas, Offset pc, int i, int hint, double pulse) {
+    final col = hint < 0
+        ? Pal.teal
+        : hint == 2
+            ? Pal.blood
+            : Pal.gold;
+    final strong = hint > 0;
+    final inner = blob(pc, _pitR + 3, _pitR + 2, i + 60, wobble: 0.04);
+    // A soft halo of wash under a crisper ring.
+    canvas.drawPath(
+        inner,
+        _ring
+          ..strokeWidth = strong ? 11 : 8
+          ..color = lighten(col, 0.3).withValues(alpha: 0.14 + 0.12 * pulse));
+    canvas.drawPath(
+        inner,
+        _ring
+          ..strokeWidth = strong ? 4.5 : 3
+          ..color = col.withValues(alpha: (strong ? 0.7 : 0.4) + 0.3 * pulse));
+    if (hint == 1) {
+      canvas.drawPath(
+          blob(pc, _pitR + 9, _pitR + 8, i + 61, wobble: 0.04),
+          _ring
+            ..strokeWidth = 2.5
+            ..color = Pal.gold.withValues(alpha: 0.5 + 0.4 * pulse));
+    }
+    // Little lights circling the rim: stars for an extra turn, motes else.
+    final n = strong ? 3 : 2;
+    final rr = _pitR + (hint == 1 ? 9 : 3);
+    for (var k = 0; k < n; k++) {
+      final a = _time * (strong ? 0.9 : 0.6) + i * 1.7 + k * 2 * pi / n;
+      final tw = 0.6 + 0.4 * sin(_time * 2.3 + k * 2.1 + i);
+      fx.star(canvas, pc.dx + cos(a) * rr, pc.dy + sin(a) * rr * 0.97,
+          hint == 1 ? 5.5 : 3.6, col, tw,
+          turn: a);
     }
   }
 

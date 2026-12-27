@@ -1,0 +1,135 @@
+[
+ {
+  "key": "wiz_pip",
+  "prompt": "Head-and-shoulders portrait of a cheerful young pond-witch girl with freckles, two messy red braids, a lily-pad green pointed hat with a small frog sitting on the brim, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_garrick",
+  "prompt": "Head-and-shoulders portrait of a burly tinker wizard with a big ginger moustache, brass goggles pushed up on his forehead, a rust-orange pointed hat with cogs pinned to it and a leather apron, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_odalys",
+  "prompt": "Head-and-shoulders portrait of an elegant elderly star-reader sorceress with dark skin, silver hair in a bun, a midnight-blue pointed hat dotted with tiny gold stars and a serene smile, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_thistle",
+  "prompt": "Head-and-shoulders portrait of a mischievous green goblin trickster wizard with big pointed ears, a toothy grin, a crooked patched red pointed hat too large for his head, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_bram",
+  "prompt": "Head-and-shoulders portrait of a gentle old bog hermit wizard with a long mossy grey-green beard with mushrooms growing in it, a droopy brown pointed hat and sleepy kind eyes, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_grimsby",
+  "prompt": "Head-and-shoulders portrait of a stern broad stone warden wizard whose skin is grey cracked granite, with a beard of slate shards, glowing amber eyes, and a heavy slate-grey pointed hat, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_vesper",
+  "prompt": "Head-and-shoulders portrait of a pale haughty vampire countess sorceress with sleek black hair, crimson lips, a high-collared dark red cloak and a tall black pointed hat with a ruby brooch, a thin smile, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "wiz_nyx",
+  "prompt": "Head-and-shoulders portrait of a dreamy mysterious dream-eater witch with long lavender hair, closed eyes, a soft violet pointed hat with a crescent moon charm, pale moths fluttering around her, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_hare",
+  "prompt": "A small white hare with long ears and a little gold star mark on its forehead, sitting upright, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_magpie",
+  "prompt": "A black-and-white magpie holding a sparkling gem in its beak, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_hedgehog",
+  "prompt": "A small round brown hedgehog with bristling spikes, curled defensively with a brave little frown, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_bat",
+  "prompt": "A small fuzzy dusky-purple bat with big ears and gentle eyes, wings half spread, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "fam_scarab",
+  "prompt": "A shiny teal-green scarab beetle with a tiny glowing rune carved on its shell, cute and characterful, full body. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "stone_star",
+  "prompt": "One single smooth round polished glass pebble, pale milky white-gold, with a glowing five-pointed star inside it, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "stone_gold",
+  "prompt": "One single smooth round nugget pebble of bright shiny yellow gold with a soft highlight, seen from above. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "boon_vigor",
+  "prompt": "One single round glass potion bottle filled with rosy red liquid, with a heart-shaped stopper. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "boon_perch",
+  "prompt": "One single small empty wooden bird perch stand with a tiny cushion on top. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "boon_focus",
+  "prompt": "One single crystal ball glowing soft blue on a small brass stand. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ },
+ {
+  "key": "boon_feather",
+  "prompt": "One single glowing orange-red phoenix feather with flame-like tips. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 7
+ }
+]

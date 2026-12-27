@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'game/run_controller.dart';
 import 'ui/art.dart';
 import 'ui/screens.dart';
@@ -13,7 +15,8 @@ Future<void> main() async {
       [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await Art.load();
-  runApp(MancalaWizardsApp(RunController()));
+  final prefs = await SharedPreferences.getInstance();
+  runApp(MancalaWizardsApp(RunController(store: PrefsStore(prefs))));
 }
 
 class MancalaWizardsApp extends StatelessWidget {
@@ -35,12 +38,34 @@ class MancalaWizardsApp extends StatelessWidget {
             builder: (context, _) => switch (controller.phase) {
               Phase.title => TitleScreen(controller),
               Phase.pick => PickScreen(controller),
-              Phase.duel || Phase.won => DuelScreen(controller,
-                  key: ValueKey(controller.run.rivalIndex)),
+              Phase.intro => IntroScreen(controller),
+              Phase.boon => BoonScreen(controller),
+              Phase.duel ||
+              Phase.won =>
+                DuelScreen(controller, key: ValueKey(controller.duel)),
               Phase.shop => ShopScreen(controller),
               Phase.victory || Phase.defeat => EndScreen(controller),
             },
           ),
         ),
       );
+}
+
+/// Keeps the run in progress in the platform's app preferences.
+class PrefsStore implements SaveStore {
+  PrefsStore(this.prefs);
+  final SharedPreferences prefs;
+  static const _key = 'run';
+
+  @override
+  String? read() => prefs.getString(_key);
+
+  @override
+  void write(String? data) {
+    if (data == null) {
+      prefs.remove(_key);
+    } else {
+      prefs.setString(_key, data);
+    }
+  }
 }

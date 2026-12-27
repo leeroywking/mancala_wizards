@@ -106,7 +106,7 @@ void main() {
         board: Board.fromCounts([1, 0, 4, 4, 4, 4], [4, 4, 4, 4, 5, 4]));
     d.play(0); // captures 6, now 5 captures this run
     expect(d.captures, 5);
-    expect(d.hp[1], 100 - (6 + 5 ~/ 2));
+    expect(d.hp[1], 100 - (6 + 5 ~/ 3));
     final k = duel([0, 0, 0, 3, 2, 1], [4, 4, 4, 4, 4, 4], [FamiliarId.drake]);
     k.play(5);
     expect(k.currentMult(), 2);
@@ -122,7 +122,7 @@ void main() {
   test('rival scoring uses its own mult and twists', () {
     final d = DuelState(
         playerHp: 40,
-        rival: const Rival('T', 't', 50, 2, 1, 0, Twist.tempest),
+        rival: const Rival('T', 't', 50, 2, 1, 0, twists: [Twist.tempest]),
         familiars: const [],
         board: Board.fromCounts([4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 4]));
     d.play(0);
@@ -134,7 +134,7 @@ void main() {
 
     final b = DuelState(
         playerHp: 40,
-        rival: const Rival('T', 't', 50, 1, 1, 0, Twist.brambles),
+        rival: const Rival('T', 't', 50, 1, 1, 0, twists: [Twist.brambles]),
         familiars: const [],
         board: Board.fromCounts([4, 4, 4, 4, 5, 4], [1, 0, 4, 4, 4, 4]));
     b.current = 1;
@@ -234,42 +234,232 @@ void main() {
     expect(r.familiars, isEmpty);
   });
 
-  // Balance probe: a wary bot stands in for the player.
-  test('every duel terminates; print win rates', () {
-    final builds = <String, List<List<FamiliarId>>>{
-      'bare': [[], [], []],
-      'typical': [
-        [FamiliarId.fox],
-        [FamiliarId.fox, FamiliarId.toad],
-        [FamiliarId.fox, FamiliarId.toad, FamiliarId.raven]
-      ],
-    };
-    for (final b in builds.entries) {
-      for (var ri = 0; ri < rivals.length; ri++) {
-        var wins = 0, turns = 0, hpLeft = 0;
-        const games = 60;
-        for (var g = 0; g < games; g++) {
-          final rng = Random(g * 31 + ri);
+  DuelState versus(List<Twist> twists,
+          {List<int> mine = const [4, 4, 4, 4, 4, 4],
+          List<int> theirs = const [4, 4, 4, 4, 4, 4],
+          List<FamiliarId> fam = const [],
+          int hp = 100,
+          int bonus = 0}) =>
+      DuelState(
+          playerHp: 80,
+          rival: Rival('T', 't', hp, 1, 1, 0, twists: twists),
+          familiars: fam,
+          strikeBonus: bonus,
+          rng: Random(2),
+          board: Board.fromCounts(mine, theirs));
+
+  test('stoneskin shrugs off small strikes; focus adds flat damage', () {
+    final d = versus([Twist.stoneskin]);
+    d.play(2);
+    d.play(5); // 2 chips x 2 = 4: shrugged off
+    expect(d.hp[1], 100);
+    final f = versus([Twist.stoneskin], bonus: 3);
+    f.play(2);
+    f.play(5); // 4 + 3 = 7 gets through
+    expect(f.hp[1], 93);
+  });
+
+  test('leech heals the rival for half its damage', () {
+    final d = versus([Twist.leech], theirs: [1, 0, 4, 4, 4, 4], hp: 100);
+    d.hp[1] = 50;
+    d.current = 1;
+    d.play(0); // captures 4 + 1 = 5 damage, heals 2
+    expect(d.hp[0], 75);
+    expect(d.hp[1], 52);
+  });
+
+  test('fury adds mult below half health', () {
+    final d = versus([Twist.fury]);
+    d.current = 1;
+    expect(d.currentMult(), 1);
+    d.hp[1] = 50;
+    expect(d.currentMult(), 1 + furyMult);
+  });
+
+  test('quick moves first; hoard starts with more stones', () {
+    final q = DuelState(
+        playerHp: 80,
+        rival: const Rival('T', 't', 50, 1, 1, 0, twists: [Twist.quick]),
+        familiars: const [],
+        rng: Random(1));
+    expect(q.current, 1);
+    final h = DuelState(
+        playerHp: 80,
+        rival: const Rival('T', 't', 50, 1, 1, 0, twists: [Twist.hoard]),
+        familiars: const [],
+        rng: Random(1));
+    expect(h.board.stonesOnSide(1), 30);
+    expect(h.board.stonesOnSide(0), 24);
+  });
+
+  test('lullaby puts one familiar to sleep each board', () {
+    final d = DuelState(
+        playerHp: 80,
+        rival: const Rival('T', 't', 50, 1, 1, 0, twists: [Twist.lullaby]),
+        familiars: const [FamiliarId.owl, FamiliarId.fox],
+        rng: Random(1));
+    expect(d.asleep, isNotNull);
+    expect(d.has(d.asleep!), isFalse);
+    expect(d.familiars.where(d.has).length, 1);
+    expect(d.snap().asleep, d.asleep);
+    expect(d.copy().asleep, d.asleep);
+  });
+
+  test('star stones add mult, gold stones pay gold, magpie loves both', () {
+    final d = versus([], fam: [FamiliarId.magpie]);
+    d.board.pits[0][5]
+      ..clear()
+      ..addAll(const [Stone(StoneKind.star, 0)]);
+    d.board.pits[0][4]
+      ..clear()
+      ..addAll(const [Stone(StoneKind.plain, 0), Stone(StoneKind.gold, 0)]);
+    d.play(5); // star stored: +1 mult, magpie +3, extra turn
+    expect(d.bank, 4);
+    expect(d.currentMult(), 3);
+    d.play(4); // gold stored: +1 gold, magpie +3, extra turn
+    expect(d.bonusGold, 1);
+    expect(d.bank, 8);
+  });
+
+  test('hedgehog blunts, bat heals, scarab counts runes', () {
+    final h =
+        versus([], theirs: [1, 0, 4, 4, 4, 4], fam: [FamiliarId.hedgehog]);
+    h.current = 1;
+    h.play(0); // 5 damage less 2
+    expect(h.hp[0], 77);
+    final b = versus([], mine: [1, 0, 4, 4, 4, 4], fam: [FamiliarId.bat]);
+    b.hp[0] = 50;
+    b.play(0);
+    expect(b.hp[0], 55);
+    final s = DuelState(
+        playerHp: 80,
+        rival: dummy,
+        familiars: const [FamiliarId.scarab],
+        runes: [
+          RuneId.ward,
+          RuneId.ward,
+          null,
+          RuneId.power,
+          RuneId.ward,
+          null
+        ],
+        board: Board.fromCounts([4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 4]));
+    expect(s.currentMult(), 3);
+  });
+
+  test('standard rules lay out an uneven board with special stones', () {
+    var uneven = 0, special = 0, rivalFirst = 0;
+    for (var g = 0; g < 40; g++) {
+      final d = DuelState(
+          playerHp: 80,
+          rival: dummy,
+          familiars: const [],
+          rules: standardRules,
+          rng: Random(g));
+      expect(d.board.stonesOnSide(0), 24);
+      expect(d.board.stonesOnSide(1), 24);
+      for (final row in d.board.pits) {
+        for (final p in row) {
+          expect(p, isNotEmpty);
+        }
+      }
+      if (d.board.pits[0].any((p) => p.length != 4)) uneven++;
+      special += d.board.pits
+          .expand((r) => r)
+          .expand((p) => p)
+          .where((s) => s.kind != StoneKind.plain)
+          .length;
+      if (d.current == 1) rivalFirst++;
+    }
+    expect(uneven, greaterThan(35));
+    expect(special, greaterThan(100));
+    expect(rivalFirst, inInclusiveRange(10, 30));
+  });
+
+  test('a run is three acts ending in bosses, the last the Archmage', () {
+    for (var seed = 0; seed < 30; seed++) {
+      final r = RunState(Random(seed), 2);
+      expect(r.ladder.length, runLength);
+      expect({for (final x in r.ladder) x.name}.length, runLength);
+      for (var i = 0; i < runLength; i++) {
+        expect(r.ladder[i].boss, i % duelsPerAct == duelsPerAct - 1);
+        if (i > 0) expect(r.ladder[i].hp, greaterThan(r.ladder[i - 1].hp));
+        if (i < duelsPerAct) {
+          expect(r.ladder[i].boss || r.ladder[i].twists.isEmpty, isTrue);
+        }
+      }
+      expect(r.ladder.last.name, finalBoss.name);
+      expect(r.ladder.last.twists, finalBoss.twists);
+    }
+  });
+
+  test('boons, tonics and feathers', () {
+    final r = RunState(Random(1), 2)..gold = 20;
+    expect(r.feathers, 1);
+    r.rivalIndex = 2;
+    final d = r.startDuel();
+    d.winner = 0;
+    r.finishDuel(d);
+    expect(r.boonOffer!.length, 3);
+    r.boonOffer = [BoonId.vigor, BoonId.perch, BoonId.focus];
+    r.takeBoon(BoonId.vigor);
+    expect(r.boonOffer, isNull);
+    expect(r.maxHp, playerMaxHp + vigorHp);
+    r.openShop();
+    r.buyTonic();
+    expect(r.maxHp, playerMaxHp + vigorHp + tonicHp);
+    expect(r.gold > 20, isTrue); // reward, less the tonic
+    expect(r.tonicPrice, 5);
+    expect(r.startDuel().maxHp[0], r.maxHp);
+    r.boonOffer = [BoonId.perch, BoonId.focus, BoonId.feather];
+    r.takeBoon(BoonId.perch);
+    expect(r.familiarSlots, maxFamiliars + 1);
+    expect(r.useFeather(), isTrue);
+    expect(r.useFeather(), isFalse);
+  });
+
+  test('a saved run comes back the same', () {
+    final r = RunState(Random(9), 3)..gold = 40;
+    r.familiars.addAll([FamiliarId.owl, FamiliarId.hare]);
+    r.rivalIndex = 4;
+    r.runes[2] = RuneId.ward;
+    r.boonsTaken.add(BoonId.focus);
+    r.tonics = 2;
+    r.captures = 7;
+    r.openShop();
+    r.buySpell(0);
+    final back = RunState.fromJson(r.toJson());
+    expect(back.toJson(), r.toJson());
+    expect([for (final x in back.ladder) x.toJson()],
+        [for (final x in r.ladder) x.toJson()]);
+    // The same duel is dealt after a restart.
+    expect(boardCounts(back.startDuel()), boardCounts(r.startDuel()));
+  });
+
+  // Every twist against every familiar must reach an end.
+  test('every duel terminates under the standard rules', () {
+    for (final t in <Twist?>[null, ...Twist.values]) {
+      for (final f in FamiliarId.values) {
+        for (var g = 0; g < 4; g++) {
+          final rng = Random(g * 31 + f.index);
           final d = DuelState(
               playerHp: playerMaxHp,
-              rival: rivals[ri],
-              familiars: b.value[ri],
+              rival: Rival('T', 't', 150, 1, 2, 0, twists: [if (t != null) t]),
+              familiars: [f, FamiliarId.owl],
+              runes: [RuneId.plenty, null, null, RuneId.power, null, null],
+              rules: standardRules,
               rng: rng);
           var guard = 0;
           while (d.winner == null) {
-            d.play(chooseMove(d, d.current == 0 ? 2 : rivals[ri].level, rng));
-            expect(++guard < 2000, isTrue);
-          }
-          turns += guard;
-          if (d.winner == 0) {
-            wins++;
-            hpLeft += d.hp[0];
+            d.play(chooseMove(d, d.current == 0 ? 3 : 2, rng));
+            expect(++guard < 3000, isTrue, reason: '$t $f');
           }
         }
-        // ignore: avoid_print
-        print('${b.key} vs ${rivals[ri].name}: $wins/$games wins, '
-            '${turns ~/ games} moves avg, hp left ${wins == 0 ? 0 : hpLeft ~/ wins}');
       }
     }
   });
 }
+
+List<List<int>> boardCounts(DuelState d) => [
+      for (final row in d.board.pits) [for (final p in row) p.length]
+    ];

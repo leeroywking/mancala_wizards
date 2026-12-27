@@ -32,6 +32,14 @@ class Pal {
     Color(0xFF8E6C9E),
     Color(0xFF7A3E48),
     Color(0xFFC9A03C),
+    Color(0xFF6FA36B),
+    Color(0xFFC0703A),
+    Color(0xFF3F4F8A),
+    Color(0xFFB5483F),
+    Color(0xFF8A7A5A),
+    Color(0xFF7D8088),
+    Color(0xFF8C2F3A),
+    Color(0xFFA68CC4),
   ];
 }
 
@@ -120,19 +128,31 @@ void paintPaper(Canvas canvas, Size size) {
 }
 
 void paintStone(Canvas canvas, Offset c, double r, Stone s, int seed) {
-  final art = Art.of(s.kind == StoneKind.ember
-      ? 'stone_ember'
-      : Art.stoneKeys[s.tint % Art.stoneKeys.length]);
+  final art = Art.of(switch (s.kind) {
+    StoneKind.ember => 'stone_ember',
+    StoneKind.star => 'stone_star',
+    StoneKind.gold => 'stone_gold',
+    StoneKind.plain => Art.stoneKeys[s.tint % Art.stoneKeys.length],
+  });
   if (art != null) {
     Art.contain(canvas, art, Rect.fromCircle(center: c, radius: r * 1.45),
         turn: _noise(seed, 3) * 3);
     return;
   }
-  if (s.kind == StoneKind.ember) {
+  if (s.kind != StoneKind.plain) {
     canvas.drawCircle(
         c, r * 1.7, _fill..color = Pal.gold.withValues(alpha: 0.28));
     final p = blob(c, r, r, seed, wobble: 0.12, points: 7);
-    wash(canvas, p, Pal.ember, alpha: 0.92, edge: 1.2);
+    wash(
+        canvas,
+        p,
+        switch (s.kind) {
+          StoneKind.star => const Color(0xFFF6EFD2),
+          StoneKind.gold => Pal.gold,
+          _ => Pal.ember,
+        },
+        alpha: 0.92,
+        edge: 1.2);
     canvas.drawCircle(c + Offset(-r * 0.2, -r * 0.25), r * 0.35,
         _fill..color = const Color(0xFFFFE08A).withValues(alpha: 0.85));
     return;
@@ -160,8 +180,16 @@ void paintWizard(Canvas canvas, Rect r, Color robe, int seed,
           'wiz_brindle',
           'wiz_morwen',
           'wiz_quillon',
-          'wiz_tutor'
-        ][(seed - 5) % 4]);
+          'wiz_tutor',
+          'wiz_pip',
+          'wiz_garrick',
+          'wiz_odalys',
+          'wiz_thistle',
+          'wiz_bram',
+          'wiz_grimsby',
+          'wiz_vesper',
+          'wiz_nyx',
+        ][(seed - 5) % 12]);
   if (art != null) {
     Art.contain(canvas, art, r);
     return;
@@ -203,6 +231,11 @@ const familiarColors = <FamiliarId, Color>{
   FamiliarId.salamander: Color(0xFFD9553B),
   FamiliarId.rat: Color(0xFF9C7B5B),
   FamiliarId.drake: Color(0xFF6F8FB0),
+  FamiliarId.hare: Color(0xFFEDE6D6),
+  FamiliarId.magpie: Color(0xFF3B3F52),
+  FamiliarId.hedgehog: Color(0xFF8B6B4A),
+  FamiliarId.bat: Color(0xFF7B6A93),
+  FamiliarId.scarab: Color(0xFF3F9A8F),
 };
 
 /// A simple creature face: body wash, ears to suit, two ink eyes.
@@ -227,10 +260,19 @@ void paintFamiliar(Canvas canvas, Rect r, FamiliarId id) {
   }
 
   switch (id) {
-    case FamiliarId.owl || FamiliarId.fox || FamiliarId.cat || FamiliarId.drake:
+    case FamiliarId.owl ||
+          FamiliarId.fox ||
+          FamiliarId.cat ||
+          FamiliarId.drake ||
+          FamiliarId.hare ||
+          FamiliarId.bat:
       wash(canvas, ear(-1, true), darken(col, 0.1));
       wash(canvas, ear(1, true), darken(col, 0.1));
-    case FamiliarId.toad || FamiliarId.salamander || FamiliarId.rat:
+    case FamiliarId.toad ||
+          FamiliarId.salamander ||
+          FamiliarId.rat ||
+          FamiliarId.hedgehog ||
+          FamiliarId.scarab:
       wash(canvas, ear(-1, false), col);
       wash(canvas, ear(1, false), col);
     case FamiliarId.moth:
@@ -241,7 +283,7 @@ void paintFamiliar(Canvas canvas, Rect r, FamiliarId id) {
     case FamiliarId.snail:
       wash(canvas, blob(c + Offset(s * 0.16, -s * 0.12), s * 0.26, s * 0.26, 5),
           darken(col, 0.2));
-    case FamiliarId.raven:
+    case FamiliarId.raven || FamiliarId.magpie:
       break;
   }
   final wide = id == FamiliarId.toad || id == FamiliarId.snail;
