@@ -3,10 +3,8 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mancala_wizards/core/content.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
 import 'package:mancala_wizards/main.dart';
 import 'package:mancala_wizards/ui/journey.dart';

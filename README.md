@@ -23,7 +23,10 @@ reset and both gain +1 mult.
 
 ## A run
 
-Nine duels in three acts. The third duel of each act is a boss with a
+Nine duels across three lands: Russetwood, Lanternmire and Cloudstair. A
+painted trail shows the nine stops and your wizard walks it as rivals fall.
+Each land has its own wizards; two of its three turn up in a run, then one
+of its bosses. The third duel of each land is a boss with a
 signature twist (Brambles, Stoneskin, Leech, Lullaby; the Archmage has
 Tempest and Fury), drawn from a pool so runs differ. Ordinary rivals pick up
 a random twist in acts two and three. Beating a boss offers one of three
@@ -31,6 +34,20 @@ boons (more health, a familiar slot, flat strike damage, a Phoenix Feather,
 gold). A Phoenix Feather lets you fight a lost duel again. Between duels the
 stall sells familiars, pit runes, spells and health tonics. The run is saved
 at every stall and duel start.
+
+There is no difficulty picker. The first journey is against Apprentice
+rivals, who grow sharper stop by stop; winning a run at the highest tier
+reached unlocks the next (Adept, Archmage, Legend) for the following run.
+Two lost runs in a row offer the gentler Novice tier.
+
+## Sound and feel
+
+Every sound is synthesised from scratch by `tools/audio/synth.py`: a sow
+climbs a pentatonic scale one stone at a time, extra turns ring bells,
+strikes whoosh and land, the storm rolls. Effects scale with the moment: a
+twelve-stone capture or a strike that takes half a health bar gets more
+paint, a deeper shake and a caption. Sound and vibration can be switched off
+on the title screen and in the pause menu.
 
 ## Luck
 
@@ -89,7 +106,7 @@ half your health.
 
 The paintings in `assets/art` were generated locally with Qwen-Image
 (Apache-2.0) and cut out with `tools/art/process.py`; the prompts are in
-`tools/art/specs.json`. Anything missing falls back to code-drawn shapes.
+`tools/art/specs*.json`. Anything missing falls back to code-drawn shapes.
 
 Fonts (IM Fell English, Patrick Hand) are under the SIL Open Font License;
 see `assets/fonts`.
