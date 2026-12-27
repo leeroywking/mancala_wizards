@@ -139,11 +139,13 @@ void main() {
           spot: spot, amount: n, text: 'Capture!');
     }
 
-    DuelEvent strike(int chips, int mult, {int side = 0}) {
-      final dmg = chips * mult, foe = 1 - side;
+    DuelEvent strike(int chips, int mult,
+        {int side = 0, int bonus = 0, String note = ''}) {
+      final dmg = chips * mult + bonus, foe = 1 - side;
       d.hp[foe] = max(0, d.hp[foe] - dmg);
       return DuelEvent(EvType.score, side, d.snap(),
-          amount: dmg, text: '$chips × $mult = $dmg');
+          amount: dmg,
+          text: '$chips × $mult${bonus > 0 ? ' + $bonus' : ''} = $dmg$note');
     }
 
     DuelEvent extra(int chain) {
@@ -168,6 +170,8 @@ void main() {
     final turn1 = await show('chain_1', extra(1), shots: [400]);
     final turn4 = await show('chain_4', extra(4), shots: [400]);
     expect(turn4.particles, greaterThan(turn1.particles));
+    expect(turn1.caption, isNull);
+    expect(turn4.caption, 'Chain of 4!');
 
     final small = await show('hit_small', strike(3, 2), shots: hitShots);
     final huge = await show('hit_huge', strike(18, 5), shots: hitShots);
@@ -176,6 +180,31 @@ void main() {
     expect(huge.shake, greaterThan(3));
     expect(small.caption, isNull);
     expect(huge.caption, StrikeTier.master.caption);
+
+    // A big capture paying straight into a big strike, at playback's pace:
+    // the pool of particles is never exhausted and it all still settles.
+    final loot = capture(13);
+    c.view = loot.snap;
+    c.onEvent!(loot);
+    var most = 0;
+    for (var ms = 0; ms < 850; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      most = max(most, fx.liveCount);
+    }
+    await shot('run_850');
+    final run = await show('run', strike(15, 4), shots: [100, 600, 900]);
+    expect(max(most, run.particles), lessThan(240));
+    expect(run.caption, isNotNull);
+
+    // The longest sums still fit between the stores.
+    d.maxHp[1] = 400;
+    d.hp[1] = 400;
+    await show('long', strike(18, 12, bonus: 3), shots: [700]);
+    await show('long_rival', strike(9, 8, side: 1, note: ' · leeches 36'),
+        shots: [700]);
+    d.maxHp[1] = 200;
+    d.hp[1] = 200;
+    d.hp[0] = d.maxHp[0];
 
     // The rival's big strikes are just as heavy, but nobody cheers.
     final theirs =

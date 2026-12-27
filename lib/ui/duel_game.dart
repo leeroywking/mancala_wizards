@@ -117,11 +117,13 @@ class DuelGame extends FlameGame {
         // Each turn further into a chain is a little bigger and warmer.
         final chain = max(1, e.snap.chain);
         final c = min(chain, 6) - 1;
-        _float(
-            chain >= 3 ? 'Chain of $chain!' : 'Extra turn!',
-            centre + const Offset(0, -34),
-            SpellFx.chainColor(chain),
-            20 + 2.0 * c);
+        if (e.side == 0 && chain >= 3) {
+          // A real chain is announced on paper, where it can be read.
+          board.caption('Chain of $chain!', _captionEmber);
+        } else {
+          _float('Extra turn!', centre + const Offset(0, -34),
+              SpellFx.chainColor(chain), 20 + 2.0 * c);
+        }
         fx.extraTurn(board.centreOf(Spot.store(e.side)), board.storeRx * 1.25,
             board.storeRy * 1.02,
             chain: chain);
@@ -175,12 +177,12 @@ class DuelGame extends FlameGame {
   void _finale(Offset centre, double r) {
     final fx = board.fx;
     const hit = SpellFx.strikeLandsIn;
-    // Pools of gold spreading out from the winner's store, kept inside
-    // the board.
+    // Pools of pale light spreading out from the winner's store, kept
+    // inside the board. Not gold: gold is lost on the honey-coloured wood.
     for (var i = 0; i < 5; i++) {
       fx.bloom(
-          Offset(size.x * (0.84 - 0.17 * i), centre.dy), Pal.gold, size.y * 0.5,
-          delay: hit + i * 0.07, life: 1.3, gain: 0.75);
+          Offset(size.x * (0.84 - 0.17 * i), centre.dy), Pal.glow, size.y * 0.5,
+          delay: hit + i * 0.07, life: 1.3, gain: 1.1);
     }
     for (var side = 0; side < 2; side++) {
       for (var i = 0; i < Board.pitsPerSide; i++) {
@@ -505,8 +507,8 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   /// With [amount], the total counts up instead of just appearing.
   void strike(String text, int side, {int amount = 0, Blow? blow}) {
     _strikeSwell = 1 + 0.3 * min(1.0, blow?.show ?? 0);
-    _strikeColor =
-        _tallyColors[side][blow == null || blow.tier == StrikeTier.plain
+    _strikeColor = _tallyColors[side]
+        [side != 0 || blow == null || blow.tier == StrikeTier.plain
             ? 0
             : blow.tier == StrikeTier.bold
                 ? heatSteps ~/ 2
