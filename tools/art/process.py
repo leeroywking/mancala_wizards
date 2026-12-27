@@ -96,6 +96,9 @@ def main():
         elif k.startswith("biome_"):
             # Journey panels: wide scenes, no cutout. Picked seeds are renamed biome_<land>.png first.
             im.convert("RGB").resize((768, 384), Image.LANCZOS).save(out / f"{k}.jpg", quality=84)
+        elif k.startswith("intro_"):
+            # Opening scenes: full-screen paintings, no cutout.
+            im.convert("RGB").resize((1280, 714), Image.LANCZOS).save(out / f"{k}.jpg", quality=84)
         elif k == "title":
             im.convert("RGB").resize((900, 900), Image.LANCZOS).save(out / "title.jpg", quality=88)
         else:

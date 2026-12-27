@@ -4,6 +4,11 @@ A roguelike where wizards duel at mancala. Sow stones, bend the rules with
 familiars, runes and spells, and climb three acts of rivals to topple the
 Archmage.
 
+You are an apprentice carrying a letter for the Archmage. Every wizard on
+the road knows the way to the tower, and not one will tell you until you
+have played them. It is a cozy game: rivals tip their hats when they yield
+and nobody gets hurt.
+
 Built with Flutter and Flame. Landscape, offline, single-player.
 
 ## Build

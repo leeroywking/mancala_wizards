@@ -23,7 +23,8 @@ class OpeningScene extends StatefulWidget {
   State<OpeningScene> createState() => _OpeningState();
 }
 
-class _OpeningState extends State<OpeningScene> with SingleTickerProviderStateMixin {
+class _OpeningState extends State<OpeningScene>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _t;
   int _cue = 0;
   bool _done = false;
@@ -183,7 +184,7 @@ class _OpeningPainter extends CustomPainter {
         textDirection: TextDirection.ltr)
       ..layout(maxWidth: size.width - 40);
     final at = Offset((size.width - tp.width) / 2,
-        size.height * 0.8 - tp.height / 2 - 6 * (1 - alpha));
+        size.height * 0.9 - tp.height / 2 - 6 * (1 - alpha));
     // A scrap of paper behind the words so they read on any painting.
     canvas.drawRRect(
         RRect.fromRectAndRadius(

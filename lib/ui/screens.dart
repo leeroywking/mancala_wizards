@@ -344,7 +344,12 @@ class _DuelScreenState extends State<DuelScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('You', style: ink(18, height: 1)),
-                                Text(yourTurn ? 'your turn' : 'waiting…',
+                                Text(
+                                    c.opening != null
+                                        ? 'the board is dealt…'
+                                        : yourTurn
+                                            ? 'your turn'
+                                            : 'waiting…',
                                     style: ink(13, italic: true)),
                               ],
                             ),
