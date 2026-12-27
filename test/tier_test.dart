@@ -68,12 +68,44 @@ void main() {
       c.newRun();
       c.pickFamiliar(c.picks.first);
       await finish(c, win: false);
+      c.retryDuel();
+      await finish(c, win: false);
       expect(c.phase, Phase.defeat);
     }
     expect(c.lossStreak, 2);
     expect(c.canChooseTier, isTrue);
     c.cycleTier();
     expect(c.difficulty, 0);
+  });
+
+  test('a duel lost and retried with a feather is not a lost run', () async {
+    final c = RunController(rng: Random(8), speed: 0);
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    await finish(c, win: false);
+    expect(c.phase, Phase.defeat);
+    expect(c.run.feathers, 1);
+    expect(c.lossStreak, 0);
+    c.retryDuel();
+    await finish(c, win: false);
+    expect(c.phase, Phase.defeat);
+    // Only now, with no feather left, is the run over: one loss, not two.
+    expect(c.lossStreak, 1);
+    expect(c.canChooseTier, isFalse);
+
+    // Walking away from a feather counts the run as lost, once.
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    await finish(c, win: false);
+    expect(c.lossStreak, 1);
+    c.newRun();
+    expect(c.lossStreak, 2);
+    // Giving up mid-run is a loss too; leaving after a win is not.
+    c.pickFamiliar(c.picks.first);
+    c.abandon();
+    expect(c.lossStreak, 3);
+    c.abandon();
+    expect(c.lossStreak, 3);
   });
 
   test('garbled saved tiers fall back to the first journey', () {

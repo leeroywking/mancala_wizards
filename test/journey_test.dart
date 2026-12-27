@@ -2,11 +2,15 @@
 // win and stands still otherwise, and saved runs know where they are.
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
 import 'package:mancala_wizards/main.dart';
+import 'package:mancala_wizards/ui/art.dart';
 import 'package:mancala_wizards/ui/journey.dart';
 
 void main() {
@@ -64,5 +68,63 @@ void main() {
     await tester.pump();
     expect(c.walkFrom, isNull);
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('small screen: tier switch on the title, defeat with a feather',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720); // 640 x 360 dp
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(Art.load);
+    final c = RunController(
+        rng: Random(3),
+        speed: 0,
+        store: MemoryStore()..meta = '{"unlocked":3,"chosen":3}');
+    final key = GlobalKey();
+    await tester
+        .pumpWidget(RepaintBoundary(key: key, child: MancalaWizardsApp(c)));
+    expect(find.text('Rivals: Archmage'), findsOneWidget);
+    await shot(tester, key, 'small_title_tier');
+    await tester.tap(find.byKey(const Key('tier')));
+    await tester.pump();
+    expect(c.difficulty, firstTier);
+    expect(find.text('Rivals: Apprentice'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    c.beginDuel();
+    c.duel!.hp[0] = 1;
+    c.duel!.hp[1] = 9999;
+    var guard = 0;
+    while (c.phase == Phase.duel && guard++ < 500) {
+      await c.tapPit(
+          0,
+          [for (var i = 0; i < 6; i++) i]
+              .firstWhere((i) => c.duel!.board.count(0, i) > 0));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(c.phase, Phase.defeat);
+    expect(tester.takeException(), isNull);
+    await shot(tester, key, 'small_defeat_feather');
+    // Every button is on screen without scrolling.
+    for (final f in [find.byKey(const Key('retry')), find.text('New run')]) {
+      final r = tester.getRect(f);
+      expect(r.bottom, lessThanOrEqualTo(360));
+      expect(r.top, greaterThanOrEqualTo(0));
+    }
+  });
+}
+
+final _outDir = Platform.environment['SHOT_DIR'];
+
+Future<void> shot(WidgetTester tester, GlobalKey key, String name) async {
+  if (_outDir == null) return;
+  await tester.runAsync(() async {
+    final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final img = await b.toImage(pixelRatio: 2);
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    File('$_outDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
   });
 }

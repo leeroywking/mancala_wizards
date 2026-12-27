@@ -99,8 +99,10 @@ class DeviceFeel implements FeelBackend {
       for (final n in soundNames) {
         await _player(n).setSource(AssetSource('audio/$n.wav'));
       }
-    } catch (_) {
+      debugPrint('feel: ${soundNames.length} sounds ready');
+    } catch (e) {
       // No audio device, or a platform without one: stay quiet.
+      debugPrint('feel: warm-up failed: $e');
     }
   }
 
@@ -117,7 +119,9 @@ class DeviceFeel implements FeelBackend {
       try {
         await p.stop();
         await p.play(AssetSource('audio/$name.wav'), volume: volume);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('feel: $name failed: $e');
+      }
     }();
   }
 

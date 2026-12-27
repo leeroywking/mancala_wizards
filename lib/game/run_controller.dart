@@ -123,7 +123,15 @@ class RunController extends ChangeNotifier {
   void _saveMeta() => store.writeMeta(jsonEncode(
       {'unlocked': unlocked, 'chosen': difficulty, 'streak': lossStreak}));
 
+  bool _lossPending = false;
+
+  /// A lost duel that was not retried is a lost run.
+  void _settleLoss() {
+    if (_lossPending) _runEnded(false);
+  }
+
   void _runEnded(bool won) {
+    _lossPending = false;
     if (won) {
       lossStreak = 0;
       if (run.difficulty == unlocked && unlocked < difficulties.length - 1) {
@@ -153,6 +161,7 @@ class RunController extends ChangeNotifier {
   }
 
   void newRun([int? difficulty]) {
+    _settleLoss();
     this.difficulty = difficulty ?? this.difficulty;
     newlyUnlocked = null;
     walkFrom = null;
@@ -223,6 +232,11 @@ class RunController extends ChangeNotifier {
 
   /// Give up the run in progress and go back to the title.
   void abandon() {
+    final midRun = !inTutorial &&
+        const [Phase.intro, Phase.duel, Phase.won, Phase.boon, Phase.shop]
+            .contains(phase);
+    if (midRun) _lossPending = true;
+    _settleLoss();
     store.write(null);
     toTitle();
   }
@@ -392,8 +406,14 @@ class RunController extends ChangeNotifier {
       }
     } else if (d.winner == 1) {
       phase = Phase.defeat;
-      if (run.feathers == 0) store.write(null);
-      _runEnded(false);
+      // With a feather left the run is not lost yet: that is settled when
+      // the player retries or walks away.
+      if (run.feathers == 0) {
+        store.write(null);
+        _runEnded(false);
+      } else {
+        _lossPending = true;
+      }
     } else if (banner.isEmpty || bannerSide == 1) {
       banner = 'Your move.';
       bannerSide = 0;
@@ -479,6 +499,7 @@ class RunController extends ChangeNotifier {
   /// Burn a Phoenix Feather after a defeat and fight the same rival again.
   void retryDuel() {
     if (!run.useFeather()) return;
+    _lossPending = false;
     walkFrom = null;
     _toIntro();
   }
