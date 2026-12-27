@@ -1,7 +1,23 @@
 [
- {"key": "intro_plain", "prompt": "Two ordinary villagers in plain brown and grey clothes, a baker and a farmer, sit at a wooden table in a quiet cottage kitchen, calmly playing mancala on a long wooden board with two rows of small round pits holding dull grey pebbles. A cup of tea, a sleepy cat under the table. Very calm, a little boring, muted beige and grey palette. The scene fills the whole picture edge to edge.", "w": 1664, "h": 928, "seed": 7},
- {"key": "intro_wizard", "prompt": "Two cheerful wizards in tall pointed hats, one in teal and one in red, sit at a wooden table playing mancala on a long wooden board with two rows of small round pits, but with magic: glowing colourful gem stones float and swirl in a spiral in the air above the board, little golden stars and sparkles everywhere, a small friendly storm cloud with a tiny lightning bolt overhead, a surprised owl flapping, hats askew, joyful happy chaos. Bright and lively colours. The scene fills the whole picture edge to edge.", "w": 1664, "h": 928, "seed": 7},
- {"key": "intro_wizard_b", "prompt": "Two cheerful wizards in tall pointed hats, one in teal and one in red, sit at a wooden table playing mancala on a long wooden board with two rows of small round pits, but with magic: glowing colourful gem stones float and swirl in a spiral in the air above the board, little golden stars and sparkles everywhere, a small friendly storm cloud with a tiny lightning bolt overhead, a surprised owl flapping, hats askew, joyful happy chaos. Bright and lively colours. The scene fills the whole picture edge to edge.", "w": 1664, "h": 928, "seed": 19},
- {"key": "wiz_apprentice", "prompt": "Head-and-shoulders portrait of a young wizard's apprentice, a bright-eyed child with short tousled brown hair and freckles, wearing an oversized floppy teal pointed hat with one gold star on it that keeps slipping down, a teal robe a size too big, and a satchel strap with a rolled letter tucked in, eager friendly smile, facing slightly right. Isolated and centered on a plain pure white background.", "w": 1024, "h": 1024, "seed": 7},
- {"key": "wiz_apprentice_b", "prompt": "Head-and-shoulders portrait of a young wizard's apprentice, a bright-eyed child with short tousled brown hair and freckles, wearing an oversized floppy teal pointed hat with one gold star on it that keeps slipping down, a teal robe a size too big, and a satchel strap with a rolled letter tucked in, eager friendly smile, facing slightly right. Isolated and centered on a plain pure white background.", "w": 1024, "h": 1024, "seed": 19}
+ {
+  "key": "intro_plain",
+  "prompt": "Two ordinary villagers in plain brown and grey clothes, a baker and a farmer, sit at a wooden table in a quiet cottage kitchen, calmly playing mancala on a long wooden board with two rows of small round pits holding dull grey pebbles. A cup of tea, a sleepy cat under the table. Very calm, a little boring, muted beige and grey palette. The scene fills the whole picture edge to edge.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ },
+ {
+  "key": "intro_wizard",
+  "prompt": "Two cheerful wizards in tall pointed hats, one in teal and one in red, sit at a wooden table playing mancala on a long wooden board with two rows of small round pits, but with magic: glowing colourful gem stones float and swirl in a spiral in the air above the board, little golden stars and sparkles everywhere, a small friendly storm cloud with a tiny lightning bolt overhead, a surprised owl flapping, hats askew, joyful happy chaos. Bright and lively colours. The scene fills the whole picture edge to edge.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ },
+ {
+  "key": "wiz_player",
+  "prompt": "Head-and-shoulders portrait of a young wizard's apprentice, a bright-eyed child with short tousled brown hair and freckles, wearing an oversized floppy teal pointed hat with one gold star on it that keeps slipping down, a teal robe a size too big, and a satchel strap with a rolled letter tucked in, eager friendly smile, facing slightly right. Isolated and centered on a plain pure white background.",
+  "w": 1024,
+  "h": 1024,
+  "seed": 19
+ }
 ]

@@ -195,7 +195,7 @@ class Sheet {
 
 /// Three ordinary wizards live in each land; two of them turn up in a run.
 const regulars = <Sheet>[
-  Sheet('Brindle', 'the Apprentice', 0, 0),
+  Sheet('Brindle', 'the Star Pupil', 0, 0),
   Sheet('Thistle', 'the Trickster', 7, 0),
   Sheet('Fern', 'the Forager', 12, 0),
   Sheet('Pip', 'the Pond-witch', 4, 1),
