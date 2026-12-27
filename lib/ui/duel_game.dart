@@ -14,6 +14,7 @@ import '../game/run_controller.dart';
 import 'art.dart';
 import '../game/feel.dart';
 import 'fx/duel_signals.dart';
+import 'fx/juice.dart';
 import 'fx/spell_fx.dart';
 import 'fx/stone_motion.dart';
 import 'watercolor.dart';
@@ -67,31 +68,65 @@ class DuelGame extends FlameGame {
       case EvType.capture:
         final store = Spot.store(e.side);
         board.flash(store);
+        // The bigger the haul, the more of everything.
+        final haul = Haul(e.amount);
         fx.capture(
             board.centreOf(e.spot!),
             board.centreOf(Board.opposite(e.spot!)),
             board.centreOf(store),
             e.side,
-            e.amount,
+            haul,
             r);
-        _float(e.text, board.centreOf(e.spot!), Pal.ink, 20);
+        _float(e.text, board.centreOf(e.spot!), Pal.ink, 20 + 9 * haul.heft);
+        if (e.side == 0 && haul.tier != HaulTier.plain) {
+          board.caption(haul.tier.caption,
+              haul.tier == HaulTier.trove ? _captionGold : _captionTeal);
+        }
       case EvType.tally:
         if (e.spot != null) {
           _float(e.text, board.centreOf(e.spot!) + const Offset(0, -30),
               e.side == 0 ? Pal.teal : Pal.blood, 18);
         }
       case EvType.score:
-        board.strike(e.text, e.side, amount: e.amount);
-        fx.strike(board.centreOf(Spot.store(e.side)), e.side, e.amount);
+        // How hard it lands depends on the damage and on how much of the
+        // struck wizard's health bar it takes.
+        final foe = 1 - e.side;
+        final blow = Blow(e.amount, controller.duel?.maxHp[foe] ?? 0,
+            lethal: e.amount > 0 && e.snap.hp[foe] <= 0);
+        board.strike(e.text, e.side, amount: e.amount, blow: blow);
+        fx.strike(board.centreOf(Spot.store(e.side)), e.side, blow);
+        if (e.side == 0 && blow.tier != StrikeTier.plain) {
+          // Only the player's own great strikes are cheered.
+          board.caption(
+              blow.tier.caption,
+              switch (blow.tier) {
+                StrikeTier.bold => _captionTeal,
+                StrikeTier.master => _captionEmber,
+                _ => _captionGold,
+              },
+              delay: 0.4,
+              grand: blow.tier != StrikeTier.bold);
+          if (blow.lethal) _finale(centre, r);
+        }
         if (controller.speed > 0) {
           // For widgets outside the board: portraits, health bars.
           duelStrike.value =
               DuelStrike(e.side, e.amount, SpellFx.strikeLandsIn);
         }
       case EvType.extraTurn:
-        _float('Extra turn!', centre + const Offset(0, -34), Pal.gold, 20);
+        // Each turn further into a chain is a little bigger and warmer.
+        final chain = max(1, e.snap.chain);
+        final c = min(chain, 6) - 1;
+        if (e.side == 0 && chain >= 3) {
+          // A real chain is announced on paper, where it can be read.
+          board.caption('Chain of $chain!', _captionEmber);
+        } else {
+          _float('Extra turn!', centre + const Offset(0, -34),
+              SpellFx.chainColor(chain), 20 + 2.0 * c);
+        }
         fx.extraTurn(board.centreOf(Spot.store(e.side)), board.storeRx * 1.25,
-            board.storeRy * 1.02);
+            board.storeRy * 1.02,
+            chain: chain);
       case EvType.sweep:
         // The snapshot is already swept: send a wisp home from every pit.
         for (var side = 0; side < 2; side++) {
@@ -130,6 +165,34 @@ class DuelGame extends FlameGame {
         fx.win(board.centreOf(Spot.store(e.side)), e.side);
       case EvType.turn:
         _hand = null;
+    }
+  }
+
+  static final _captionTeal = darken(Pal.teal, 0.4);
+  static final _captionEmber = darken(Pal.ember, 0.3);
+  static final _captionGold = darken(Pal.gold, 0.45);
+
+  /// The strike that wins the duel: as it lands, a slow wash of gold soaks
+  /// across the whole board and a star rises out of every pit in turn.
+  void _finale(Offset centre, double r) {
+    final fx = board.fx;
+    const hit = SpellFx.strikeLandsIn;
+    // Pools of pale light spreading out from the winner's store, kept
+    // inside the board. Not gold: gold is lost on the honey-coloured wood.
+    for (var i = 0; i < 5; i++) {
+      fx.bloom(
+          Offset(size.x * (0.84 - 0.17 * i), centre.dy), Pal.glow, size.y * 0.5,
+          delay: hit + i * 0.07, life: 1.3, gain: 1.1);
+    }
+    for (var side = 0; side < 2; side++) {
+      for (var i = 0; i < Board.pitsPerSide; i++) {
+        final col = side == 0 ? i : Board.pitsPerSide - 1 - i;
+        fx.stars(board.centreOf(Spot(side, i)), Pal.gold, 1,
+            spread: r * 0.5,
+            lift: r * 0.9,
+            delay: hit + 0.1 + (5 - col) * 0.05 + side * 0.03,
+            size: 8);
+      }
     }
   }
 
@@ -438,20 +501,64 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   }
 
   String? _strike;
-  int _strikeSide = 0;
   double _strikeT = 0;
 
   /// Show a strike ("7 x 3 = 21") in place of the running tally for a beat.
   /// With [amount], the total counts up instead of just appearing.
-  void strike(String text, int side, {int amount = 0}) {
+  void strike(String text, int side, {int amount = 0, Blow? blow}) {
+    _strikeSwell = 1 + 0.3 * min(1.0, blow?.show ?? 0);
+    _strikeColor = _tallyColors[side]
+        [side != 0 || blow == null || blow.tier == StrikeTier.plain
+            ? 0
+            : blow.tier == StrikeTier.bold
+                ? heatSteps ~/ 2
+                : heatSteps];
     _strike = text;
-    _strikeSide = side;
     _strikeT = 1.1;
     final cut = text.lastIndexOf('=');
     final rolls =
         amount > 1 && cut >= 0 && text.substring(cut + 1).trim() == '$amount';
     _strikeHead = rolls ? text.substring(0, cut + 1) : null;
     _strikeAmount = amount;
+  }
+
+  double _strikeSwell = 1; // a heavier strike is written larger
+  Color _strikeColor = Pal.ink;
+
+  /// The tally's colours, cool to warm, for each side: it warms as the
+  /// mult climbs. A few fixed steps, so each is laid out only once.
+  static final _tallyColors = [
+    for (final base in [Pal.teal, Pal.blood])
+      [
+        darken(base, 0.35),
+        // Straight to a warm brown, then on to ember: blending from teal
+        // would pass through grey.
+        for (var i = 1; i <= heatSteps; i++)
+          Color.lerp(
+              base == Pal.teal ? darken(Pal.gold, 0.48) : darken(base, 0.3),
+              darken(Pal.ember, 0.2),
+              (i - 1) / (heatSteps - 1))!
+      ]
+  ];
+
+  // A short cheer painted over the middle of the board for a named moment.
+  String? _caption;
+  Color _captionColor = Pal.ink;
+  double _captionAge = 0, _captionSize = 26;
+  static const _captionLife = 1.05;
+  final _swash = blob(Offset.zero, 1, 1, 77, wobble: 0.07, points: 14);
+
+  /// The caption on the board right now, if any.
+  String? get captionText => _caption;
+
+  /// Paint [text] over the middle of the board for a moment, [delay]
+  /// seconds from now.
+  void caption(String text, Color color,
+      {double delay = 0, bool grand = false}) {
+    _caption = text;
+    _captionColor = color;
+    _captionAge = -delay;
+    _captionSize = grand ? 30 : 25;
   }
 
   String? _strikeHead; // "7 × 3 =" while the total counts up
@@ -488,6 +595,10 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     if (_tallyT > 0) _tallyT = max(0, _tallyT - dt);
     if (_flashT > 0) _flashT = max(0, _flashT - dt);
     if (_strikeT > 0) _strikeT = max(0, _strikeT - dt);
+    if (_caption != null) {
+      _captionAge += dt;
+      if (_captionAge >= _captionLife) _caption = null;
+    }
   }
 
   /// Screen position of a pit or store. The rival's row runs right to left.
@@ -661,8 +772,8 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     _bankSeen = v.bank;
     _multSeen = v.mult;
     if (_strikeT > 0) {
-      final pop = 1 + 0.25 * max(0, _strikeT - 0.9) / 0.2;
-      final color = darken(_strikeSide == 0 ? Pal.teal : Pal.blood, 0.35);
+      final pop = (1 + 0.25 * max(0, _strikeT - 0.9) / 0.2) * _strikeSwell;
+      final color = _strikeColor;
       canvas.save();
       canvas.translate(_body.center.dx, _body.center.dy);
       final head = _strikeHead;
@@ -688,11 +799,60 @@ class BoardComponent extends PositionComponent with TapCallbacks {
       }
       canvas.restore();
     } else {
+      // The tally swells and warms as the mult climbs.
+      // Warmth is for mult earned this turn, not what the side starts with.
+      final d = c.duel;
+      final earned =
+          d == null ? 0 : max(0, v.mult - d.baseMult[v.current] - v.storm);
+      final heat = multHeat(earned);
+      if (heat > 0) {
+        fx.glow(canvas, _body.center, 26 + 22 * heat, Pal.gold, 1.6 * heat);
+      }
       _label(canvas, '${v.bank} × ${v.mult}', _body.center, 28,
           bold: true,
-          color: darken(v.current == 0 ? Pal.teal : Pal.blood, 0.35),
-          scale: 1 + 0.2 * _bump(_popTime - _tallyT, _popTime));
+          color: _tallyColors[v.current == 0 ? 0 : 1][multHeatStep(earned)],
+          scale: (1 + 0.3 * heat) *
+              (1 + (0.2 + 0.15 * heat) * _bump(_popTime - _tallyT, _popTime)));
     }
+    _paintCaption(canvas);
+    canvas.restore();
+  }
+
+  final _swashPaint = Paint();
+
+  void _paintCaption(Canvas canvas) {
+    final text = _caption;
+    final t = _captionAge;
+    if (text == null || t < 0) return;
+    // Pops in, sits, then is whisked away: scale only, nothing fades.
+    final left = _captionLife - t;
+    final k = left < 0.14
+        ? left / 0.14
+        : t < 0.22
+            ? Curves.easeOutBack.transform(t / 0.22)
+            : 1.0;
+    if (k <= 0.02) return;
+    final tp = _painter(text, _captionSize, true, _captionColor);
+    final w = tp.width / 2 + 20, h = tp.height / 2 + 2;
+    canvas.save();
+    canvas.translate(
+        _body.center.dx, _body.center.dy - 30 - _captionSize * 0.8);
+    canvas.rotate(-0.035);
+    canvas.scale(k);
+    // A torn scrap of paper: a tinted edge, then the paper itself.
+    canvas.save();
+    canvas.scale(w + 4, h + 3.5);
+    canvas.drawPath(
+        _swash, _swashPaint..color = _captionColor.withValues(alpha: 0.45));
+    canvas.restore();
+    canvas.save();
+    canvas.scale(w, h);
+    canvas.drawPath(_swash, _swashPaint..color = Pal.paper);
+    canvas.restore();
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    final tw = 0.7 + 0.3 * sin(_time * 7);
+    fx.star(canvas, -w + 6, 0, 5.5, Pal.gold, tw, turn: _time);
+    fx.star(canvas, w - 6, 0, 5.5, Pal.gold, tw, turn: -_time);
     canvas.restore();
   }
 
