@@ -12,18 +12,18 @@ import 'art.dart';
 import 'watercolor.dart';
 import 'widgets.dart';
 
-class Opening extends StatefulWidget {
-  const Opening({super.key, required this.onDone});
+class OpeningScene extends StatefulWidget {
+  const OpeningScene({super.key, required this.onDone});
   final VoidCallback onDone;
 
   /// How long the opening runs if it is not skipped.
   static const length = Duration(milliseconds: 7000);
 
   @override
-  State<Opening> createState() => _OpeningState();
+  State<OpeningScene> createState() => _OpeningState();
 }
 
-class _OpeningState extends State<Opening> with SingleTickerProviderStateMixin {
+class _OpeningState extends State<OpeningScene> with SingleTickerProviderStateMixin {
   late final AnimationController _t;
   int _cue = 0;
   bool _done = false;
@@ -40,7 +40,7 @@ class _OpeningState extends State<Opening> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _t = AnimationController(vsync: this, duration: Opening.length)
+    _t = AnimationController(vsync: this, duration: OpeningScene.length)
       ..addListener(_tick)
       ..addStatusListener((s) {
         if (s == AnimationStatus.completed) _finish();
@@ -49,7 +49,7 @@ class _OpeningState extends State<Opening> with SingleTickerProviderStateMixin {
   }
 
   void _tick() {
-    final sec = _t.value * Opening.length.inMilliseconds / 1000;
+    final sec = _t.value * OpeningScene.length.inMilliseconds / 1000;
     while (_cue < _cues.length && sec >= _cues[_cue].$1) {
       feel.play(_cues[_cue].$2);
       _cue++;
@@ -78,7 +78,7 @@ class _OpeningState extends State<Opening> with SingleTickerProviderStateMixin {
           builder: (context, _) => CustomPaint(
             size: Size.infinite,
             painter: _OpeningPainter(
-                _t.value * Opening.length.inMilliseconds / 1000),
+                _t.value * OpeningScene.length.inMilliseconds / 1000),
           ),
         ),
       );

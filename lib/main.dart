@@ -57,7 +57,7 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
         ),
         home: Scaffold(
           body: _opening
-              ? Opening(onDone: () => setState(() => _opening = false))
+              ? OpeningScene(onDone: () => setState(() => _opening = false))
               : ListenableBuilder(
                   listenable: controller,
                   builder: (context, _) => switch (controller.phase) {

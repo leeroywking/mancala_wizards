@@ -89,21 +89,21 @@ void main() {
 
     // Left alone, it runs its length and then shows the title.
     await tester.pumpWidget(app());
-    expect(find.byType(Opening), findsOneWidget);
+    expect(find.byType(OpeningScene), findsOneWidget);
     expect(find.text('Begin a run'), findsNothing);
     var n = 0;
     for (final ms in [1200, 1700, 1400, 1700]) {
       await tester.pump(Duration(milliseconds: ms));
       await shot(tester, key, 'opening_${n++}');
     }
-    expect(find.byType(Opening), findsOneWidget);
+    expect(find.byType(OpeningScene), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pump();
-    expect(find.byType(Opening), findsNothing);
+    expect(find.byType(OpeningScene), findsNothing);
     expect(find.text('Begin a run'), findsOneWidget);
     expect(rec.played, containsAll(['tap', 'spell', 'extra']));
     expect(tester.hasRunningAnimations, isFalse);
-    expect(Opening.length.inSeconds, inInclusiveRange(3, 10));
+    expect(OpeningScene.length.inSeconds, inInclusiveRange(3, 10));
 
     // A tap skips straight to the title.
     await tester.pumpWidget(app());
