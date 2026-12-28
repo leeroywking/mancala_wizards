@@ -57,12 +57,17 @@ class RunStats {
 Future<RunStats> runBatch(int difficulty, int player, int n,
     {Rules rules = standardRules,
     FamiliarId? start,
+    Persona? persona,
     bool choices = true}) async {
   final parts = await fanOut(n, (g) {
     final per = List.generate(runLength, (_) => Tally());
     final log = playRun(
         difficulty, player, Random(g * 104729 + player * 17 + difficulty),
-        perDuel: per, rules: rules, start: start, measureChoices: choices);
+        perDuel: per,
+        rules: rules,
+        start: start,
+        persona: persona,
+        measureChoices: choices);
     return (log.won, log.feathersUsed, log.goldLeft, per);
   });
   final out = RunStats();
@@ -263,9 +268,15 @@ const verifyPlayers = [0, 1, 2, 3];
 const verifyRuns = 500;
 const fuzzRuns = 10000;
 
+/// Casual people of each instinct, ignoring and heeding the warnings, on
+/// the three difficulties a casual player meets.
+const personaTiers = [0, 1, 2];
+const personaRuns = 250;
+
 /// The release gate. Plays 10,000 whole runs with fixed seeds (every
-/// difficulty against four kinds of player) and 10,000 fuzzed runs that
-/// check the rules after every action. Seeds are fixed, so the same code
+/// difficulty against four kinds of player), 4,500 runs by casual people
+/// of different instincts who heed or ignore the board's warnings, and
+/// 10,000 fuzzed runs that check the rules after every action. Seeds are fixed, so the same code
 /// always gives the same numbers: any difference from the committed
 /// baseline is a real change in how the game plays. Fails on a broken rule,
 /// a first-round knockout, a balance target missed, or an unexplained
@@ -313,6 +324,48 @@ Future<bool> verify(bool update) async {
           '  ${pct(s.per[0].winRate)}');
     }
   }
+  // The same casual player with a safe, a bold and no instinct about pile
+  // size, ignoring the warnings and heeding them. What the warning is worth
+  // to each is the gap between the two.
+  print('\nCasual people, $personaRuns runs per cell: run won, duels won, '
+      'lost duels with a rival strike of half your health');
+  for (final d in personaTiers) {
+    for (final who in personas) {
+      final s = await runBatch(d, 1, personaRuns, persona: who, choices: false);
+      final all = Tally();
+      for (final t in s.per) {
+        all.add(t);
+      }
+      final key = '${difficulties[d].name}/${who.name}';
+      rate[key] = s.cleared / s.runs;
+      runs += s.runs;
+      duels += all.games;
+      ko += all.round1Ko;
+      early[0] += all.koByTurn[0];
+      final lost = all.games - all.wins;
+      cells[key] = {
+        'runsWon': s.cleared,
+        'duelsWon': s.reached,
+        'duels': all.games,
+        'lost': lost,
+        'lostToBigStrike': all.hammeredLost,
+        'moves': all.moves,
+        'damage': all.damage,
+      };
+      print('  ${key.padRight(28)}${pct(rate[key]!)}'
+          '  ${(s.reached / s.runs).toStringAsFixed(1)}'
+          '  ${pct(all.hammeredLost / max(1, lost))}');
+    }
+  }
+  // The warning has to be worth heeding, whatever the player's instinct.
+  for (final d in personaTiers) {
+    final n = difficulties[d].name;
+    for (final t in ['plain', 'safe', 'bold']) {
+      if (rate['$n/$t, heeds']! < rate['$n/$t, ignores']!) {
+        problems.add('$n: heeding the warnings hurts a $t player');
+      }
+    }
+  }
   if (ko > 0) problems.add('$ko rival wins inside the first round');
   if (early[0] > 0) {
     problems.add('${early[0]} rival wins before the player had a turn');
@@ -344,7 +397,8 @@ Future<bool> verify(bool update) async {
   }
   print('\nFuzzed runs: ${fuzz.runs} runs, ${fuzz.duels} duels, '
       '${fuzz.moves} moves, ${fuzz.casts} spells, ${fuzz.resets} board '
-      'resets, ${fuzz.saveChecks} save round trips, ${fuzz.cleared} runs '
+      'resets, ${fuzz.saveChecks} save round trips, ${fuzz.warnChecks} '
+      'warnings checked, ${fuzz.cleared} runs '
       'cleared, ward stepped in ${fuzz.wardSaves} times');
   for (final f in fuzz.failures.take(10)) {
     problems.add('fuzz: $f');
@@ -369,6 +423,7 @@ Future<bool> verify(bool update) async {
       'spells': fuzz.casts,
       'boardResets': fuzz.resets,
       'saveRoundTrips': fuzz.saveChecks,
+      'warningsChecked': fuzz.warnChecks,
       'runsCleared': fuzz.cleared,
       'wardSaves': fuzz.wardSaves,
       'failures': fuzz.failures.length,
@@ -389,10 +444,11 @@ Future<bool> verify(bool update) async {
     final was = (old['result']['cells'] as Map).cast<String, dynamic>();
     for (final k in cells.keys) {
       final a = was[k]?['runsWon'], b = cells[k]!['runsWon'];
+      final n = k.contains(',') ? personaRuns : verifyRuns;
       if (a != b) {
-        print('  ${k.padRight(20)} runs won '
-            '${a == null ? '-' : pct(a / verifyRuns).trim()}'
-            ' -> ${pct(b! / verifyRuns).trim()}');
+        print('  ${k.padRight(28)} runs won '
+            '${a == null ? '-' : pct(a / n).trim()}'
+            ' -> ${pct(b! / n).trim()}');
       }
     }
     if (jsonEncode(old['result']['fuzz']) != jsonEncode(result['fuzz'])) {

@@ -7,6 +7,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
+import '../core/ai.dart';
 import '../core/board.dart';
 import '../core/content.dart';
 import '../core/duel.dart';
@@ -781,6 +782,17 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     ];
   }
 
+  Snapshot? _warnView;
+  List<int> _warnList = const [0, 0, 0, 0, 0, 0];
+
+  /// For each of the player's pits, how hard the rival could strike back
+  /// if it were sown. Worked out once per position.
+  List<int> _warnings(Snapshot v) {
+    if (identical(v, _warnView)) return _warnList;
+    _warnView = v;
+    return _warnList = warnings(c.duel!);
+  }
+
   bool _canTarget(int pit) {
     final t = c.targeting;
     final d = c.duel;
@@ -885,6 +897,25 @@ class BoardComponent extends PositionComponent with TapCallbacks {
             deal.active ? deal.landedAt(Spot(side, i)) : b.pits[side][i].length;
         _label(canvas, '$count', Offset(pc.dx, ly), 14,
             scale: _pop(Spot(side, i), count));
+        // A warning by a pit: how hard the rival could strike back.
+        if (side == 0 &&
+            c.playerCanAct &&
+            !c.inTutorial &&
+            c.targeting == null &&
+            !deal.active &&
+            c.canTap(i)) {
+          final w = _warnings(v)[i];
+          if (warned(c.duel!, w)) {
+            final wc = pc + Offset(-_pitR * 0.82, _pitR * 0.72);
+            final beat = 0.5 + 0.5 * sin(_time * 3.1 + i);
+            wash(canvas, blob(wc, 17 + beat, 12 + beat * 0.6, i + 120),
+                Pal.blood,
+                alpha: 0.95);
+            // An exclamation mark when it would end the duel.
+            _label(canvas, knocksOut(c.duel!, w) ? '−$w!' : '−$w', wc, 14,
+                bold: true, color: Pal.glow);
+          }
+        }
         final rune = side == 0 ? c.duel?.runes[i] : null;
         if (rune != null) {
           final rc = pc + Offset(_pitR * 0.8, _pitR * 0.75);

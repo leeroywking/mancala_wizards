@@ -497,6 +497,7 @@ class RunController extends ChangeNotifier {
   Future<void> _act(List<DuelEvent> Function() action) async {
     final d = duel!;
     busy = true;
+    _extras = _taken = 0;
     // The move is saved as soon as it is made, before it is shown.
     final mine = action();
     if (!inTutorial) _save();
@@ -506,10 +507,34 @@ class RunController extends ChangeNotifier {
       if (!_live(d)) return;
       final theirs = d.play(chooseMove(d, rival.level, _rng));
       if (!inTutorial) _save();
+      _extras += theirs.where((e) => e.type == EvType.extraTurn).length;
+      for (final e in theirs.where((e) => e.type == EvType.capture)) {
+        _taken += e.amount;
+      }
       await _show(theirs);
+      if (d.current == 0) _extras = _taken = 0;
     }
     if (!_live(d)) return;
     _afterAction();
+  }
+
+  /// What the rival's turn has been made of so far, to explain a big hit.
+  int _extras = 0, _taken = 0;
+
+  /// A rival strike of a quarter of the player's health or more is told as
+  /// what caused it, so it reads as something that could have been stopped.
+  String _strikeBanner(DuelEvent e) {
+    final d = duel;
+    final plain = '${rival.name} strikes: ${e.text}';
+    if (d == null || e.text.contains('ward') || !warned(d, e.amount)) {
+      return plain;
+    }
+    final why = [
+      if (_extras > 0) '$_extras extra turn${_extras == 1 ? '' : 's'}',
+      if (_taken > 0) 'a capture of $_taken',
+    ];
+    if (why.isEmpty) return plain;
+    return '${rival.name} strikes for ${e.amount}: ${why.join(' and ')}';
   }
 
   /// Whether [d] is still the duel on screen. The player can leave through
@@ -570,10 +595,11 @@ class RunController extends ChangeNotifier {
       if (d == null || !_live(d)) return;
       view = e.snap;
       if (e.text.isNotEmpty) {
-        banner = e.type == EvType.score
-            ? '${e.side == 0 ? 'You strike' : '${rival.name} strikes'}: '
-                '${e.text}'
-            : e.text;
+        banner = e.type != EvType.score
+            ? e.text
+            : e.side == 0
+                ? 'You strike: ${e.text}'
+                : _strikeBanner(e);
         bannerSide = e.side;
       }
       notifyListeners();

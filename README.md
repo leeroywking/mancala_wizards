@@ -75,15 +75,15 @@ the gap between a careless and a planning player on Adept went from
 23% v 83% of runs won to about 27% v 67% (25% v 70% since the opening
 ward).
 
-## Verified with 20,000 games
+## Verified with 24,500 games
 
     dart run tools/sim.dart verify
 
 plays 10,000 whole runs with fixed seeds (500 for each of the five
 difficulties against four kinds of simulated player, about 68,000 duels)
-and then 10,000 fuzzed runs (about 47,000 more duels), on every core, in
-about three minutes. From v0.9.1 on, every gameplay change has to pass it
-before a release.
+then 4,500 runs by test players modelled on casual people (below), and
+then 10,000 fuzzed runs, on every core, in about nine minutes. From v0.9.1
+on, every gameplay change has to pass it before a release.
 
 The fuzzed runs are played badly on purpose: random legal moves mixed with
 an AI, any spell on any pit it is allowed on, random shopping. After every
@@ -104,6 +104,40 @@ What it does not show: that the game is fun, or that a real person plays
 like any of the simulated ones. The scripted runs cover the four weaker
 simulated players (Fumbler to Planner); the two strongest are too slow to
 include.
+
+## Warnings, and the test players who heed or ignore them
+
+A red badge beside one of your pits shows how hard the rival could strike
+back if you sow it, once that is a quarter of your health or more, or all
+you have left (marked with an exclamation mark). When a
+big rival strike does land, the banner says what it was made of (extra
+turns, a capture). The idea is the one behind enemy intents in Slay the
+Spire and telegraphed attacks in Into the Breach: a hit you could see
+coming and could have answered feels like your own doing.
+
+Whether it helps is checked by six test players in `verify`. Each is the
+same casual person, who follows the rings and slips one move in five, with
+one of three instincts about pile size (moving a big pile feels bold, a
+small one feels safe, though the rules favour neither) and either ignoring
+the warnings or heeding them. Whole runs won, 250 runs each:
+
+| Instinct | Novice | Apprentice | Adept |
+|----------|-------:|-----------:|------:|
+| None, ignores warnings | 86% | 57% | 27% |
+| None, heeds them       | 98% | 84% | 62% |
+| Safe, ignores          | 72% | 46% | 21% |
+| Safe, heeds            | 92% | 83% | 58% |
+| Bold, ignores          | 92% | 63% | 32% |
+| Bold, heeds            | 96% | 85% | 60% |
+
+`verify` fails if heeding the warnings ever hurts a player of any instinct.
+The fuzzed runs also check, on one move in five, that the rival never takes
+more than the warning said. Heeding the warnings wins more duels but
+barely changes how a loss looks: about two thirds of lost duels still
+include one rival strike of half your health.
+These players model someone before and after they learn to use the
+warning. They do not model the learning: whether real people notice the
+badge is a question for testers.
 
 ## The opening ward
 

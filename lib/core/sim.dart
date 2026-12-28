@@ -25,6 +25,9 @@ class Tally {
   /// of at least half the player's full health.
   int leadChanges = 0, hammered = 0;
 
+  /// Lost duels that had such a strike.
+  int hammeredLost = 0;
+
   /// Rival wins by how many turns the player had begun (3 = three or more),
   /// and the most health lost before the player's second turn began.
   final koByTurn = [0, 0, 0, 0];
@@ -53,6 +56,7 @@ class Tally {
     sharp += o.sharp;
     leadChanges += o.leadChanges;
     hammered += o.hammered;
+    hammeredLost += o.hammeredLost;
     openingMax = max(openingMax, o.openingMax);
     round1Ko += o.round1Ko;
     wardSaves += o.wardSaves;
@@ -90,6 +94,7 @@ void _maybeMend(DuelState d, List<SpellId> book) {
 /// [rivalLevel]. Returns true if the player won.
 bool playDuel(DuelState d, int playerLevel, int rivalLevel, Random rng,
     {Tally? tally,
+    Persona? persona,
     List<SpellId>? spellBook,
     bool measureChoices = false,
     void Function(String)? trace}) {
@@ -117,7 +122,9 @@ bool playDuel(DuelState d, int playerLevel, int rivalLevel, Random rng,
         if (gap >= 8) tally.sharp++;
       }
     }
-    final move = chooseMove(d, side == 0 ? playerLevel : rivalLevel, rng);
+    final move = side == 0 && persona != null
+        ? persona.move(d, rng)
+        : chooseMove(d, side == 0 ? playerLevel : rivalLevel, rng);
     final ev = d.play(move);
     if (tally != null) {
       tally.moves++;
@@ -152,6 +159,7 @@ bool playDuel(DuelState d, int playerLevel, int rivalLevel, Random rng,
     tally.games++;
     tally.storms += d.storm;
     if (hammered) tally.hammered++;
+    if (hammered && d.winner == 1) tally.hammeredLost++;
     if (d.winner == 1) tally.koByTurn[min(myTurns, 3)]++;
     if (d.winner == 1 && d.openingWard) tally.round1Ko++;
     if (warded) tally.wardSaves++;
@@ -244,6 +252,7 @@ RunLog playRun(int difficulty, int playerLevel, Random rng,
     {List<Tally>? perDuel,
     Rules rules = standardRules,
     FamiliarId? start,
+    Persona? persona,
     bool measureChoices = false}) {
   final run = RunState(rng, difficulty, rules);
   final log = RunLog();
@@ -253,6 +262,7 @@ RunLog playRun(int difficulty, int playerLevel, Random rng,
     final d = run.startDuel();
     final won = playDuel(d, playerLevel, run.rival.level, run.rng,
         tally: perDuel?[i],
+        persona: persona,
         spellBook: run.spellBook,
         measureChoices: measureChoices);
     if (!won) {
@@ -280,7 +290,7 @@ RunLog playRun(int difficulty, int playerLevel, Random rng,
 /// What a batch of fuzzed runs covered.
 class FuzzLog {
   int runs = 0, duels = 0, moves = 0, casts = 0, cleared = 0;
-  int resets = 0, wardSaves = 0, saveChecks = 0;
+  int resets = 0, wardSaves = 0, saveChecks = 0, warnChecks = 0;
 
   /// Broken rules found, with the seed that reproduces each.
   final failures = <String>[];
@@ -294,6 +304,7 @@ class FuzzLog {
     resets += o.resets;
     wardSaves += o.wardSaves;
     saveChecks += o.saveChecks;
+    warnChecks += o.warnChecks;
     failures.addAll(o.failures);
   }
 }
@@ -335,6 +346,9 @@ FuzzLog fuzzRun(int seed) {
           (d.has(FamiliarId.hare) ? 1 : 0);
       if (_stones(d.board) != full()) fail('fresh board has wrong count');
       var guard = 0;
+      // A warning being held to account: the number shown, and the health
+      // the player had when it was shown.
+      (int, int)? watch;
       while (d.winner == null) {
         if (++guard > 5000) {
           fail('duel did not end');
@@ -353,6 +367,8 @@ FuzzLog fuzzRun(int seed) {
               spellOf(id).needsPit ? rng.nextInt(Board.pitsPerSide) : null;
           if (!d.canCast(id, pit)) continue;
           run.spellBook.removeAt(i);
+          // A spell changes the board: the last warning no longer applies.
+          watch = null;
           ev = d.cast(id, pit);
           log.casts++;
           if (id == SpellId.kindle) grown = 2;
@@ -363,9 +379,14 @@ FuzzLog fuzzRun(int seed) {
             return log;
           }
           final side = d.current;
+          if (side == 0) watch = null;
           final move = side == 0 && rng.nextDouble() < wild
               ? moves[rng.nextInt(moves.length)]
               : chooseMove(d, side == 0 ? level : run.rival.level, rng);
+          if (side == 0 && log.moves % 5 == 0) {
+            watch = (warnings(d)[move], d.hp[0]);
+            log.warnChecks++;
+          }
           ev = d.play(move);
           log.moves++;
           if (ev.any((e) => e.text.contains('Plenty rune'))) grown = 1;
@@ -394,6 +415,14 @@ FuzzLog fuzzRun(int seed) {
           fail('stones changed from $before to ${_stones(d.board)}');
         }
         if (d.bank < 0 || d.chain < 0) fail('negative bank or chain');
+        // The warning shown for a move is never less than what follows it.
+        if (watch != null) {
+          final (shown, had) = watch;
+          if (had - d.hp[0] > shown) {
+            fail('warned $shown but lost ${had - d.hp[0]}');
+          }
+          if (d.storm != storm) watch = null;
+        }
         // A duel saved here comes back the same.
         if (rng.nextInt(4) == 0) {
           log.saveChecks++;

@@ -1,8 +1,8 @@
 {
-  "version": "0.9.1+14",
+  "version": "0.10.0+15",
   "result": {
-    "runs": 10000,
-    "duels": 68435,
+    "runs": 14500,
+    "duels": 108663,
     "round1Ko": 0,
     "wardSaves": 948,
     "rivalWinsByPlayerTurnsBegun": [
@@ -231,6 +231,168 @@
         "rivalBiggest": 123,
         "wardSaves": 32,
         "round1Ko": 0
+      },
+      "Novice/plain, ignores": {
+        "runsWon": 215,
+        "duelsWon": 2140,
+        "duels": 2277,
+        "lost": 137,
+        "lostToBigStrike": 101,
+        "moves": 42641,
+        "damage": 228565
+      },
+      "Novice/plain, heeds": {
+        "runsWon": 245,
+        "duelsWon": 2231,
+        "duels": 2281,
+        "lost": 50,
+        "lostToBigStrike": 38,
+        "moves": 44385,
+        "damage": 237003
+      },
+      "Novice/safe, ignores": {
+        "runsWon": 180,
+        "duelsWon": 1965,
+        "duels": 2185,
+        "lost": 220,
+        "lostToBigStrike": 151,
+        "moves": 45954,
+        "damage": 209045
+      },
+      "Novice/safe, heeds": {
+        "runsWon": 231,
+        "duelsWon": 2184,
+        "duels": 2266,
+        "lost": 82,
+        "lostToBigStrike": 63,
+        "moves": 47995,
+        "damage": 231792
+      },
+      "Novice/bold, ignores": {
+        "runsWon": 229,
+        "duelsWon": 2200,
+        "duels": 2314,
+        "lost": 114,
+        "lostToBigStrike": 92,
+        "moves": 41014,
+        "damage": 236212
+      },
+      "Novice/bold, heeds": {
+        "runsWon": 241,
+        "duelsWon": 2228,
+        "duels": 2295,
+        "lost": 67,
+        "lostToBigStrike": 57,
+        "moves": 41811,
+        "damage": 237427
+      },
+      "Apprentice/plain, ignores": {
+        "runsWon": 142,
+        "duelsWon": 1946,
+        "duels": 2221,
+        "lost": 275,
+        "lostToBigStrike": 206,
+        "moves": 46435,
+        "damage": 258836
+      },
+      "Apprentice/plain, heeds": {
+        "runsWon": 209,
+        "duelsWon": 2171,
+        "duels": 2316,
+        "lost": 145,
+        "lostToBigStrike": 97,
+        "moves": 51066,
+        "damage": 294386
+      },
+      "Apprentice/safe, ignores": {
+        "runsWon": 114,
+        "duelsWon": 1822,
+        "duels": 2161,
+        "lost": 339,
+        "lostToBigStrike": 219,
+        "moves": 49775,
+        "damage": 243158
+      },
+      "Apprentice/safe, heeds": {
+        "runsWon": 207,
+        "duelsWon": 2151,
+        "duels": 2315,
+        "lost": 164,
+        "lostToBigStrike": 95,
+        "moves": 55840,
+        "damage": 293532
+      },
+      "Apprentice/bold, ignores": {
+        "runsWon": 158,
+        "duelsWon": 2036,
+        "duels": 2295,
+        "lost": 259,
+        "lostToBigStrike": 196,
+        "moves": 45469,
+        "damage": 275012
+      },
+      "Apprentice/bold, heeds": {
+        "runsWon": 213,
+        "duelsWon": 2200,
+        "duels": 2334,
+        "lost": 134,
+        "lostToBigStrike": 97,
+        "moves": 49452,
+        "damage": 297676
+      },
+      "Adept/plain, ignores": {
+        "runsWon": 68,
+        "duelsWon": 1591,
+        "duels": 2001,
+        "lost": 410,
+        "lostToBigStrike": 290,
+        "moves": 43749,
+        "damage": 202385
+      },
+      "Adept/plain, heeds": {
+        "runsWon": 154,
+        "duelsWon": 2043,
+        "duels": 2299,
+        "lost": 256,
+        "lostToBigStrike": 170,
+        "moves": 54568,
+        "damage": 276912
+      },
+      "Adept/safe, ignores": {
+        "runsWon": 52,
+        "duelsWon": 1505,
+        "duels": 1935,
+        "lost": 430,
+        "lostToBigStrike": 277,
+        "moves": 44149,
+        "damage": 188087
+      },
+      "Adept/safe, heeds": {
+        "runsWon": 144,
+        "duelsWon": 1923,
+        "duels": 2201,
+        "lost": 278,
+        "lostToBigStrike": 172,
+        "moves": 55041,
+        "damage": 256317
+      },
+      "Adept/bold, ignores": {
+        "runsWon": 79,
+        "duelsWon": 1807,
+        "duels": 2202,
+        "lost": 395,
+        "lostToBigStrike": 282,
+        "moves": 45142,
+        "damage": 237139
+      },
+      "Adept/bold, heeds": {
+        "runsWon": 149,
+        "duelsWon": 2052,
+        "duels": 2330,
+        "lost": 278,
+        "lostToBigStrike": 189,
+        "moves": 52386,
+        "damage": 279209
       }
     },
     "fuzz": {
@@ -240,6 +402,7 @@
       "spells": 15007,
       "boardResets": 11082,
       "saveRoundTrips": 325144,
+      "warningsChecked": 121100,
       "runsCleared": 1137,
       "wardSaves": 622,
       "failures": 0
