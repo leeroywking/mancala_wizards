@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'game/feel.dart';
 import 'game/run_controller.dart';
 import 'ui/art.dart';
+import 'ui/journey.dart';
 import 'ui/opening.dart';
 import 'ui/screens.dart';
 import 'ui/watercolor.dart';
@@ -57,7 +58,9 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
         ),
         home: Scaffold(
           body: _opening
-              ? OpeningScene(onDone: () => setState(() => _opening = false))
+              ? OpeningScene(
+                  scene: errandFor(controller.difficulty).intro,
+                  onDone: () => setState(() => _opening = false))
               : ListenableBuilder(
                   listenable: controller,
                   builder: (context, _) => switch (controller.phase) {

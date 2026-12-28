@@ -145,12 +145,12 @@ void main() {
     final key = GlobalKey();
     await tester
         .pumpWidget(RepaintBoundary(key: key, child: MancalaWizardsApp(c)));
-    expect(find.text('Rivals: Archmage'), findsOneWidget);
+    expect(find.text('Errand: The Empty Seat'), findsOneWidget);
     await shot(tester, key, 'small_title_tier');
     await tester.tap(find.byKey(const Key('tier')));
     await tester.pump();
     expect(c.difficulty, firstTier);
-    expect(find.text('Rivals: Apprentice'), findsOneWidget);
+    expect(find.text('Errand: The Letter'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // The fullest pre-duel card: a new land, a quote and a twist.
@@ -217,6 +217,87 @@ void main() {
     expect(find.text('Stone returned'), findsOneWidget);
     expect(find.textContaining('The Empty Seat'), findsOneWidget);
     expect(tester.getRect(find.text('New run')).bottom, lessThanOrEqualTo(360));
+  });
+
+  testWidgets('small screen: the story lists errands and replays cutscenes',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720); // 640 x 360 dp
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(Art.load);
+    final c = RunController(
+        rng: Random(3),
+        speed: 0,
+        store: MemoryStore()..meta = '{"unlocked":3,"chosen":3}');
+    expect(c.finished, 2);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+        RepaintBoundary(key: key, child: MancalaWizardsApp(c, opening: true)));
+    // The launch cutscene belongs to the errand in hand.
+    expect(tester.widget<OpeningScene>(find.byType(OpeningScene)).scene,
+        errands[3].intro);
+    await tester.pump(const Duration(seconds: 4));
+    await shot(tester, key, 'small_scene');
+    await tester.tap(find.byKey(const Key('opening')));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await shot(tester, key, 'small_title_story');
+
+    await tester.tap(find.byKey(const Key('story')));
+    await tester.pumpAndSettle();
+    expect(find.text('1. The Letter'), findsOneWidget);
+    expect(find.text('2. The Wandering Stone'), findsOneWidget);
+    expect(find.byKey(const Key('watchEnd2')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await shot(tester, key, 'small_story');
+    await tester.tap(find.byKey(const Key('watchEnd1')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<OpeningScene>(find.byType(OpeningScene)).scene,
+        errands[1].outro);
+    await tester.tap(find.byKey(const Key('opening')));
+    await tester.pumpAndSettle();
+    expect(find.byType(OpeningScene), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('3. The Empty Seat'), findsOneWidget);
+    expect(find.byKey(const Key('watchEnd3')), findsNothing);
+    expect(find.text('4. ? ? ?'), findsOneWidget);
+    await shot(tester, key, 'small_story_2');
+    await tester.tap(find.byKey(const Key('storyBack')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('story')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a won journey ends with its cutscene, and the next begins '
+      'with one', (tester) async {
+    await tester.runAsync(Art.load);
+    final c = RunController(rng: Random(5), speed: 0, store: MemoryStore());
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    c.run.rivalIndex = runLength - 1;
+    await tester.runAsync(() => finish(c, win: true));
+    expect(c.phase, Phase.victory);
+    expect(c.finished, firstTier);
+    c.speed = 1;
+    await tester.pumpWidget(MancalaWizardsApp(c));
+    expect(tester.widget<OpeningScene>(find.byType(OpeningScene)).scene,
+        errands[1].outro);
+    await tester.pump(errands[1].outro.length + const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Letter delivered'), findsOneWidget);
+    await tester.tap(find.text('New run'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<OpeningScene>(find.byType(OpeningScene)).scene,
+        errands[2].intro);
+    await tester.tap(find.byKey(const Key('opening')));
+    await tester.pumpAndSettle();
+    expect(c.phase, Phase.pick);
+    expect(c.difficulty, 2);
+    expect(tester.takeException(), isNull);
   });
 }
 

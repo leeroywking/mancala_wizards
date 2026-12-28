@@ -1,0 +1,30 @@
+[
+ {
+  "key": "intro_stone",
+  "prompt": "A single round glowing gem stone, bright violet with a golden sparkle trail, rolls and bounces merrily away down a winding country path through autumn hills, away from a tall crooked wizard's tower on a hill in the background. A surprised old wizard in a blue pointed hat leans far out of a tower window reaching after it. A small hedgehog on the path watches the stone go by. Playful and gentle, warm colours. The scene fills the whole picture edge to edge.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ },
+ {
+  "key": "intro_seat",
+  "prompt": "Inside a cosy round stone tower room lit by lanterns, a very long wooden mancala board with two rows of round pits full of glowing colourful gem stones runs down the middle of a long table. Friendly wizards in pointed hats of many colours sit along both sides sipping tea, and in the foreground one wooden chair with a teal cushion stands empty, a steaming kettle beside it. Warm, welcoming, golden lantern light. The scene fills the whole picture edge to edge.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ },
+ {
+  "key": "intro_long",
+  "prompt": "A wide rolling countryside at twilight seen from high above, where the landscape itself forms a gigantic mancala board: two long rows of round hollows in the hills, each hollow holding softly glowing colourful lights like gem stones, tiny wizard cottages and towers with lit windows scattered between them, a river winding through, the first stars out in a violet and gold sky. Dreamy, vast and peaceful. The scene fills the whole picture edge to edge.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ },
+ {
+  "key": "intro_archmage",
+  "prompt": "A kindly old archmage with a long silver beard and a tall midnight blue pointed hat covered in gold stars sits in a cosy tower study, reading a letter through small round glasses with a warm amused smile, a kettle steaming on a little stove beside him, and behind him on the wall a huge old mancala board with glowing gem stones. A small child apprentice in an oversized teal pointed hat stands in front of the desk looking up. Warm lantern light, books and teacups. The scene fills the whole picture edge to edge.",
+  "w": 1664,
+  "h": 928,
+  "seed": 7
+ }
+]

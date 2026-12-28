@@ -7,6 +7,8 @@ import '../core/content.dart';
 import '../game/run_controller.dart';
 import '../game/tutorial.dart';
 import 'journey.dart';
+import 'opening.dart';
+import 'story.dart';
 import 'art.dart';
 import 'duel_game.dart';
 import 'fx/duel_widgets.dart';
@@ -81,7 +83,7 @@ class TitleScreen extends StatelessWidget {
                     InkButton(c.hasSave ? 'New run' : 'Begin a run',
                         fontSize: c.hasSave ? 17 : 21,
                         color: c.hasSave ? Pal.sky : Pal.gold,
-                        onTap: c.newRun),
+                        onTap: () => startRun(context, c)),
                     const SizedBox(width: 14),
                     InkButton('Tutorial',
                         color: Pal.teal, onTap: c.startTutorial),
@@ -95,11 +97,17 @@ class TitleScreen extends StatelessWidget {
                             text: _rules.trim())),
                   ]),
                   const SizedBox(height: 10),
-                  Row(children: [
+                  Wrap(spacing: 10, runSpacing: 6, children: [
+                    InkButton('Story',
+                        key: const Key('story'),
+                        color: const Color(0xFFCFC3EC),
+                        fontSize: 14,
+                        onTap: () => showStory(context, c)),
                     const FeelToggles(),
                     if (c.canChooseTier) ...[
-                      const SizedBox(width: 10),
-                      InkButton('Rivals: ${difficulties[c.difficulty].name}',
+                      InkButton(
+                          'Errand: ${errandFor(c.difficulty).name}'
+                          '${c.difficulty < firstTier ? ' (gentle)' : ''}',
                           key: const Key('tier'),
                           color: Pal.paperDark,
                           fontSize: 14,
@@ -747,12 +755,27 @@ class ShopScreen extends StatelessWidget {
   }
 }
 
-class EndScreen extends StatelessWidget {
+class EndScreen extends StatefulWidget {
   const EndScreen(this.c, {super.key});
   final RunController c;
   @override
+  State<EndScreen> createState() => _EndScreenState();
+}
+
+class _EndScreenState extends State<EndScreen> {
+  RunController get c => widget.c;
+
+  /// A won journey ends with the Archmage's cutscene before the summary.
+  late bool _scene = c.phase == Phase.victory && c.speed > 0;
+
+  @override
   Widget build(BuildContext context) {
     final won = c.phase == Phase.victory;
+    if (_scene) {
+      return OpeningScene(
+          scene: errandFor(c.run.difficulty).outro,
+          onDone: () => setState(() => _scene = false));
+    }
     final rival = c.run.rival;
     final feathers = c.run.feathers;
     final retry = !won && feathers > 0;
@@ -799,10 +822,8 @@ class EndScreen extends StatelessWidget {
               Row(mainAxisSize: MainAxisSize.min, children: [
                 InkButton('New run',
                     fontSize: retry ? 16 : 20,
-                    color: retry ? Pal.sky : Pal.gold, onTap: () {
-                  c.store.write(null);
-                  c.newRun();
-                }),
+                    color: retry ? Pal.sky : Pal.gold,
+                    onTap: () => startRun(context, c)),
                 const SizedBox(width: 12),
                 InkButton('Title', color: Pal.sky, onTap: c.abandon),
               ]),

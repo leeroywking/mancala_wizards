@@ -57,6 +57,9 @@ class RunController extends ChangeNotifier {
       unlocked = ((m['unlocked'] ?? firstTier) as int).clamp(firstTier, top);
       difficulty = ((m['chosen'] ?? unlocked) as int).clamp(0, unlocked);
       lossStreak = (m['streak'] ?? 0) as int;
+      finished =
+          ((m['finished'] ?? (unlocked > firstTier ? unlocked - 1 : -1)) as int)
+              .clamp(-1, top);
     } catch (_) {
       // Unreadable settings: start from the first journey.
     }
@@ -125,6 +128,9 @@ class RunController extends ChangeNotifier {
   /// opens: set on moving on after a win, null otherwise.
   int? walkFrom;
 
+  /// The highest tier whose journey has been finished, or -1 for none.
+  int finished = -1;
+
   /// The tier just unlocked by the run that ended, for the victory screen.
   int? newlyUnlocked;
 
@@ -139,8 +145,12 @@ class RunController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _saveMeta() => store.writeMeta(jsonEncode(
-      {'unlocked': unlocked, 'chosen': difficulty, 'streak': lossStreak}));
+  void _saveMeta() => store.writeMeta(jsonEncode({
+        'unlocked': unlocked,
+        'chosen': difficulty,
+        'streak': lossStreak,
+        'finished': finished
+      }));
 
   bool _lossPending = false;
 
@@ -153,6 +163,7 @@ class RunController extends ChangeNotifier {
     _lossPending = false;
     if (won) {
       lossStreak = 0;
+      if (run.difficulty > finished) finished = run.difficulty;
       if (run.difficulty == unlocked && unlocked < difficulties.length - 1) {
         newlyUnlocked = ++unlocked;
         difficulty = unlocked;

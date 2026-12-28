@@ -46,7 +46,9 @@ reached unlocks the next (Adept, Archmage, Legend) for the following run.
 Each finished journey also opens the next errand: the Archmage lets you in
 on the Long Game that wizards have been playing for a thousand years, then
 sends you after the Wandering Stone, the Empty Seat and the Long Game
-itself.
+itself. Every errand opens and closes with a short cutscene, and the
+Story page on the title screen keeps what you have learned and lets you
+watch them again.
 Two lost runs in a row offer the gentler Novice tier.
 
 ## Sound and feel

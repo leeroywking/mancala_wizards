@@ -1,6 +1,6 @@
-/// The opening: a few seconds that say what this game is. Ordinary folk
-/// play mancala; wizards play it differently. Then the title screen.
-/// A tap skips it.
+/// Cutscenes: a few seconds of paintings and captions. The first says what
+/// this game is: ordinary folk play mancala; wizards play it differently.
+/// A tap skips any of them.
 library;
 
 import 'dart:math';
@@ -12,11 +12,44 @@ import 'art.dart';
 import 'watercolor.dart';
 import 'widgets.dart';
 
-class OpeningScene extends StatefulWidget {
-  const OpeningScene({super.key, required this.onDone});
-  final VoidCallback onDone;
+/// One painting and the words shown over it.
+typedef Beat = (String art, String caption);
 
-  /// How long the opening runs if it is not skipped.
+/// A short run of beats with a few sounds, played by [OpeningScene].
+class Cutscene {
+  const Cutscene(this.title, this.beats, [this.cues = const []]);
+  final String title;
+  final List<Beat> beats;
+
+  /// Seconds in, and the sound to play then.
+  final List<(double, String)> cues;
+
+  /// Seconds each beat is on screen, and the fade to paper at the end.
+  static const beat = 3.1, fade = 0.8;
+
+  Duration get length =>
+      Duration(milliseconds: ((beats.length * beat + fade) * 1000).round());
+}
+
+/// What plays before the title on the first journey.
+const openingScene = Cutscene('Wizards play it differently', [
+  ('intro_plain', 'Most folk play mancala.'),
+  ('intro_wizard', 'Wizards play it differently.'),
+], [
+  (0.7, 'tap'),
+  (1.5, 'tap'),
+  (2.7, 'spell'),
+  (3.3, 'extra'),
+  (4.4, 'capture'),
+]);
+
+class OpeningScene extends StatefulWidget {
+  const OpeningScene(
+      {super.key, required this.onDone, this.scene = openingScene});
+  final VoidCallback onDone;
+  final Cutscene scene;
+
+  /// How long the first opening runs if it is not skipped.
   static const length = Duration(milliseconds: 7000);
 
   @override
@@ -29,19 +62,13 @@ class _OpeningState extends State<OpeningScene>
   int _cue = 0;
   bool _done = false;
 
-  // Seconds into the opening, and the sound to play then.
-  static const _cues = [
-    (0.7, 'tap'),
-    (1.5, 'tap'),
-    (2.7, 'spell'),
-    (3.3, 'extra'),
-    (4.4, 'capture'),
-  ];
+  Cutscene get _scene => widget.scene;
+  double get _sec => _t.value * _scene.length.inMilliseconds / 1000;
 
   @override
   void initState() {
     super.initState();
-    _t = AnimationController(vsync: this, duration: OpeningScene.length)
+    _t = AnimationController(vsync: this, duration: _scene.length)
       ..addListener(_tick)
       ..addStatusListener((s) {
         if (s == AnimationStatus.completed) _finish();
@@ -50,9 +77,9 @@ class _OpeningState extends State<OpeningScene>
   }
 
   void _tick() {
-    final sec = _t.value * OpeningScene.length.inMilliseconds / 1000;
-    while (_cue < _cues.length && sec >= _cues[_cue].$1) {
-      feel.play(_cues[_cue].$2);
+    final cues = _scene.cues;
+    while (_cue < cues.length && _sec >= cues[_cue].$1) {
+      feel.play(cues[_cue].$2);
       _cue++;
     }
   }
@@ -78,8 +105,7 @@ class _OpeningState extends State<OpeningScene>
           animation: _t,
           builder: (context, _) => CustomPaint(
             size: Size.infinite,
-            painter: _OpeningPainter(
-                _t.value * OpeningScene.length.inMilliseconds / 1000),
+            painter: _OpeningPainter(_scene, _sec),
           ),
         ),
       );
@@ -92,7 +118,8 @@ double _ramp(double x, double a, double b) {
 }
 
 class _OpeningPainter extends CustomPainter {
-  _OpeningPainter(this.sec);
+  _OpeningPainter(this.scene, this.sec);
+  final Cutscene scene;
   final double sec;
 
   static final _fill = Paint();
@@ -100,29 +127,42 @@ class _OpeningPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    const b = Cutscene.beat;
+    final beats = scene.beats;
+    final total = beats.length * b + Cutscene.fade;
     final box = Offset.zero & size;
     canvas.drawRect(box, _fill..color = Pal.paper);
+    final out = _ramp(sec, total - Cutscene.fade, total);
 
-    // Scene one: a quiet game. Scene two blooms out of it.
-    final toMagic = _ramp(sec, 2.6, 3.3);
-    final out = _ramp(sec, 6.2, 7.0);
-    if (toMagic < 1) {
-      _scene(canvas, box, 'intro_plain', 1 + 0.05 * sec / 3, 1);
+    // Each painting stays for its run of beats, drifting slowly, and the
+    // next one blooms out of it in a wash of pale light.
+    var flash = 0.0, starsFrom = -1.0, shot = 0;
+    for (var i = 0; i < beats.length; i++) {
+      if (i > 0 && beats[i].$1 == beats[i - 1].$1) continue;
+      var end = i + 1;
+      while (end < beats.length && beats[end].$1 == beats[i].$1) {
+        end++;
+      }
+      final from = i * b, to = end * b;
+      final alpha = i == 0 ? 1.0 : _ramp(sec, from - 0.5, from + 0.2);
+      if (alpha > 0 && sec < to + 0.2) {
+        final drift = ((sec - from) / (to - from)).clamp(0.0, 1.0);
+        _scene(canvas, box, beats[i].$1,
+            shot.isEven ? 1 + 0.06 * drift : 1.1 - 0.1 * drift, alpha);
+      }
+      if (i > 0) {
+        flash = max(flash, sin(pi * _ramp(sec, from - 0.6, from + 0.4)));
+        if (sec > from - 0.5) starsFrom = from - 0.5;
+      }
+      shot++;
     }
-    if (toMagic > 0) {
-      _scene(canvas, box, 'intro_wizard', 1.1 - 0.1 * _ramp(sec, 2.6, 6.2),
-          toMagic);
-    }
-
-    // The change of scene: a wash of pale light and a ring of stars.
-    final flash = sin(pi * _ramp(sec, 2.5, 3.5));
     if (flash > 0.01) {
       canvas.drawRect(
           box, _fill..color = Pal.glow.withValues(alpha: 0.7 * flash));
     }
-    if (sec > 2.6 && sec < 6.4) {
+    if (starsFrom >= 0 && sec < total - 0.6) {
       final rnd = Random(11);
-      final grow = _ramp(sec, 2.6, 3.6);
+      final grow = _ramp(sec, starsFrom, starsFrom + 1);
       for (var i = 0; i < 26; i++) {
         final a = rnd.nextDouble() * 2 * pi, d = 0.15 + 0.85 * rnd.nextDouble();
         final at = box.center +
@@ -135,10 +175,14 @@ class _OpeningPainter extends CustomPainter {
       }
     }
 
-    final first = _ramp(sec, 0.3, 0.9) * (1 - _ramp(sec, 2.3, 2.7));
-    final second = _ramp(sec, 3.3, 3.9) * (1 - out);
-    _caption(canvas, size, 'Most folk play mancala.', first, false);
-    _caption(canvas, size, 'Wizards play it differently.', second, true);
+    for (var i = 0; i < beats.length; i++) {
+      final last = i == beats.length - 1;
+      final show = _ramp(sec, i * b + 0.2, i * b + 0.8) *
+          (last
+              ? 1 - out
+              : 1 - _ramp(sec, (i + 1) * b - 0.8, (i + 1) * b - 0.4));
+      _caption(canvas, size, beats[i].$2, show, last);
+    }
 
     if (out > 0) {
       canvas.drawRect(box, _fill..color = Pal.paper.withValues(alpha: out));
@@ -178,7 +222,7 @@ class _OpeningPainter extends CustomPainter {
     final tp = TextPainter(
         text: TextSpan(
             text: text,
-            style: ink(grand ? 34 : 26,
+            style: ink(text.length > 44 ? 22 : (grand ? 34 : 26),
                 title: true, color: Pal.ink.withValues(alpha: alpha))),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr)
@@ -204,5 +248,6 @@ class _OpeningPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_OpeningPainter old) => old.sec != sec;
+  bool shouldRepaint(_OpeningPainter old) =>
+      old.sec != sec || old.scene != scene;
 }

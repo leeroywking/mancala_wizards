@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../core/content.dart';
 import '../core/run.dart';
 import 'art.dart';
+import 'opening.dart';
 import 'watercolor.dart';
 import 'widgets.dart';
 
@@ -36,12 +37,17 @@ const biomeFlavour = [
 ];
 
 /// "Russetwood  ·  duel 2 of 9", for captions.
-/// The story of one journey: what you carry, and what the Archmage says when
-/// you arrive. Each finished journey opens the next errand.
+/// The story of one journey: what you carry, how it opens, and what the
+/// Archmage says when you arrive. Each finished journey opens the next.
 class Errand {
   final String name, tagline, done, ending;
-  const Errand(this.name, this.tagline, this.done, this.ending);
+  final Cutscene intro, outro;
+  const Errand(
+      this.name, this.tagline, this.done, this.ending, this.intro, this.outro);
 }
+
+const _introCues = [(0.5, 'spell'), (3.3, 'extra')];
+const _outroCues = [(0.5, 'boon'), (3.2, 'spell')];
 
 const _letter = Errand(
     'The Letter',
@@ -49,7 +55,15 @@ const _letter = Errand(
     'Letter delivered',
     'The Archmage reads it twice and puts the kettle on. “It says you can '
         'play. Good. Every game you won out there was a move in the Long '
-        'Game, the one we wizards have been playing for a thousand years.”');
+        'Game, the one we wizards have been playing for a thousand years.”',
+    openingScene,
+    Cutscene(
+        'The Archmage reads the letter',
+        [
+          ('intro_archmage', '“It says you can play. Good.”'),
+          ('intro_long', '“There is a bigger game. The Long Game.”'),
+        ],
+        _outroCues));
 
 /// One per rival tier, so the errand deepens as the rivals do.
 const errands = <Errand>[
@@ -62,19 +76,61 @@ const errands = <Errand>[
       'Stone returned',
       'It clicks into the Great Board, and somewhere a season turns. “Now '
           'the board wants a player,” says the Archmage. “One seat has been '
-          'empty a long while.”'),
+          'empty a long while.”',
+      Cutscene(
+          'A stone rolls away',
+          [
+            ('intro_stone', 'A stone has rolled off the Great Board.'),
+            ('intro_stone', 'Somebody on the road has seen it.'),
+          ],
+          _introCues),
+      Cutscene(
+          'The stone comes home',
+          [
+            ('intro_archmage', 'The stone clicks home. A season turns.'),
+            ('intro_seat', '“Now the board wants a player.”'),
+          ],
+          _outroCues)),
   Errand(
       'The Empty Seat',
       'A seat at the Great Board is waiting. It is earned on the road.',
       'Seat taken',
       'You sit. The Archmage slides the kettle over. “Your move, then. '
-          'Mind you, nobody has ever finished the Long Game.”'),
+          'Mind you, nobody has ever finished the Long Game.”',
+      Cutscene(
+          'A seat is waiting',
+          [
+            ('intro_seat', 'The Great Board has a seat for every wizard.'),
+            ('intro_seat', 'One of them is empty.'),
+          ],
+          _introCues),
+      Cutscene(
+          'You take your seat',
+          [
+            ('intro_seat', 'You sit. The kettle comes your way.'),
+            ('intro_long', '“Your move. Nobody has ever finished it.”'),
+          ],
+          _outroCues)),
   Errand(
       'The Long Game',
       'The oldest game there is, and every wizard is playing their best.',
       'Well played',
       'The Great Board glows from end to end. Nobody can remember that '
-          'happening before. The kettle goes on anyway.'),
+          'happening before. The kettle goes on anyway.',
+      Cutscene(
+          'A thousand years of moves',
+          [
+            ('intro_long', 'A thousand years of moves.'),
+            ('intro_long', 'The next one is yours.'),
+          ],
+          _introCues),
+      Cutscene(
+          'The board glows',
+          [
+            ('intro_long', 'The Great Board glows from end to end.'),
+            ('intro_archmage', 'The kettle goes on anyway.'),
+          ],
+          _outroCues)),
 ];
 
 Errand errandFor(int tier) => errands[tier.clamp(0, errands.length - 1)];
