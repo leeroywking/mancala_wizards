@@ -68,6 +68,36 @@ class Board {
     return Board._([row(mine), row(theirs)], [<Stone>[], <Stone>[]]);
   }
 
+  /// Each stone as one number, for saving a duel in progress.
+  Map<String, dynamic> toJson() {
+    List<int> enc(List<Stone> l) =>
+        [for (final s in l) s.kind.index * 8 + s.tint];
+    return {
+      'pits': [
+        for (final side in pits) [for (final p in side) enc(p)]
+      ],
+      'stores': [for (final s in stores) enc(s)],
+    };
+  }
+
+  factory Board.fromJson(Map<String, dynamic> j) {
+    List<Stone> dec(dynamic l) => [
+          for (final n in l as List)
+            Stone(StoneKind.values[(n as int) ~/ 8], n % 8)
+        ];
+    final pits = [
+      for (final side in j['pits'] as List)
+        [for (final p in side as List) dec(p)]
+    ];
+    final stores = [for (final s in j['stores'] as List) dec(s)];
+    if (pits.length != 2 ||
+        stores.length != 2 ||
+        pits.any((side) => side.length != pitsPerSide)) {
+      throw const FormatException('not a board');
+    }
+    return Board._(pits, stores);
+  }
+
   Board copy() => Board._(
         [
           for (final side in pits) [for (final p in side) List.of(p)]

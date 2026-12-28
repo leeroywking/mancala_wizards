@@ -38,6 +38,7 @@ class DuelGame extends FlameGame {
   Future<void> onLoad() async {
     add(board = BoardComponent(controller));
     controller.onEvent = _onEvent;
+    controller.boardReady();
   }
 
   @override

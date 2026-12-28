@@ -115,4 +115,57 @@ void main() {
     expect(d.unlocked, firstTier);
     expect(d.difficulty, firstTier);
   });
+
+  test('a duel left half way is picked up where it was', () async {
+    final store = MemoryStore();
+    final c = RunController(rng: Random(8), speed: 0, store: store);
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    c.beginDuel();
+    await Future<void>.delayed(Duration.zero); // a rival who moves first
+    // Play two of our own moves, then note how things stand.
+    for (var n = 0; n < 2 && c.phase == Phase.duel; n++) {
+      final legal = [
+        for (var i = 0; i < 6; i++)
+          if (c.duel!.board.count(0, i) > 0) i
+      ];
+      await c.tapPit(0, legal.first);
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(c.phase, Phase.duel);
+    expect(c.playerCanAct, isTrue);
+    final before = c.duel!.toJson().toString();
+    final hp = List.of(c.duel!.hp);
+
+    final back = RunController(rng: Random(1), speed: 0, store: store);
+    back.continueRun();
+    expect(back.phase, Phase.duel);
+    expect(back.duel!.toJson().toString(), before);
+    expect(back.duel!.hp, hp);
+    expect(back.playerCanAct, isTrue);
+
+    // A beaten player with a feather cannot dodge the loss by leaving.
+    c.duel!.hp[0] = 1;
+    c.duel!.hp[1] = 9999;
+    var guard = 0;
+    while (c.phase == Phase.duel && guard++ < 300) {
+      final legal = [
+        for (var i = 0; i < 6; i++)
+          if (c.duel!.board.count(0, i) > 0) i
+      ];
+      await c.tapPit(0, legal.first);
+    }
+    expect(c.phase, Phase.defeat);
+    expect(c.run.feathers, greaterThan(0));
+    final again = RunController(rng: Random(2), speed: 0, store: store);
+    again.continueRun();
+    expect(again.phase, Phase.defeat);
+
+    // A save that does not fit starts the duel afresh instead of failing.
+    store.write(
+        store.read()!.replaceFirst('"board":{', '"board":{"x":1,"pits":3,'));
+    final odd = RunController(rng: Random(2), speed: 0, store: store);
+    odd.continueRun();
+    expect(odd.phase, anyOf(Phase.intro, Phase.defeat, Phase.duel));
+  });
 }

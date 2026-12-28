@@ -48,6 +48,7 @@ class Art {
     'intro_seat.jpg',
     'intro_long.jpg',
     'intro_archmage.jpg',
+    'intro_home.jpg',
     'stone_star.png',
     'stone_gold.png',
     'boon_vigor.png',

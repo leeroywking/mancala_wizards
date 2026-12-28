@@ -141,6 +141,47 @@ class DuelState {
 
   DuelState copy() => DuelState._copy(this);
 
+  /// Everything that changes during a duel, for saving one in progress.
+  Map<String, dynamic> toJson() => {
+        'board': board.toJson(),
+        'hp': hp,
+        'current': current,
+        'chain': chain,
+        'bank': bank,
+        'turnBonus': turnBonus,
+        'plenty': plentyUsed.toList(),
+        'storm': storm,
+        'captures': captures,
+        'bonusGold': bonusGold,
+        'asleep': asleep?.name,
+        'winner': winner,
+      };
+
+  /// Put a saved duel back onto a freshly started one against the same
+  /// rival. Throws if the save does not fit.
+  void restore(Map<String, dynamic> j) {
+    final b = Board.fromJson(j['board'] as Map<String, dynamic>);
+    final h = (j['hp'] as List).cast<int>();
+    if (h.length != 2) throw const FormatException('not a duel');
+    board = b;
+    hp
+      ..[0] = h[0].clamp(0, maxHp[0])
+      ..[1] = h[1].clamp(0, maxHp[1]);
+    current = (j['current'] as int).clamp(0, 1);
+    chain = j['chain'] as int;
+    bank = j['bank'] as int;
+    turnBonus = j['turnBonus'] as int;
+    plentyUsed
+      ..clear()
+      ..addAll((j['plenty'] as List).cast<int>());
+    storm = j['storm'] as int;
+    captures = j['captures'] as int;
+    bonusGold = j['bonusGold'] as int;
+    final a = j['asleep'];
+    asleep = a == null ? null : FamiliarId.values.byName(a as String);
+    winner = j['winner'] as int?;
+  }
+
   bool has(FamiliarId f) => f != asleep && familiars.contains(f);
   bool twist(Twist t) => twists.contains(t);
 

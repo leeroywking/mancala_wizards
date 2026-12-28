@@ -915,13 +915,8 @@ class IntroScreen extends StatelessWidget {
                                       color: biomeLooks[run.act].ink)),
                             const SizedBox(height: 4),
                             Text(
-                                run.lastRival
-                                    ? '“A letter? For me? Then one game first.”'
-                                    : rival.boss
-                                        ? '“The road on? Beat me and I will '
-                                            'show you.”'
-                                        : '“Directions? Gladly. After a '
-                                            'game.”',
+                                errandFor(run.difficulty).asks[
+                                    run.lastRival ? 2 : (rival.boss ? 1 : 0)],
                                 style: ink(15, italic: true)),
                             if (rival.twists.isEmpty)
                               Text('No special tricks.',

@@ -42,8 +42,12 @@ const biomeFlavour = [
 class Errand {
   final String name, tagline, done, ending;
   final Cutscene intro, outro;
-  const Errand(
-      this.name, this.tagline, this.done, this.ending, this.intro, this.outro);
+
+  /// What a rival says before the duel: an ordinary rival, a boss, and
+  /// the Archmage at the end of the road.
+  final List<String> asks;
+  const Errand(this.name, this.tagline, this.done, this.ending, this.intro,
+      this.outro, this.asks);
 }
 
 const _introCues = [(0.5, 'spell'), (3.3, 'extra')];
@@ -63,7 +67,12 @@ const _letter = Errand(
           ('intro_archmage', '“It says you can play. Good.”'),
           ('intro_long', '“There is a bigger game. The Long Game.”'),
         ],
-        _outroCues));
+        _outroCues),
+    [
+      '“Directions? Gladly. After a game.”',
+      '“The road on? Beat me and I will show you.”',
+      '“A letter? For me? Then one game first.”',
+    ]);
 
 /// One per rival tier, so the errand deepens as the rivals do.
 const errands = <Errand>[
@@ -87,10 +96,15 @@ const errands = <Errand>[
       Cutscene(
           'The stone comes home',
           [
-            ('intro_archmage', 'The stone clicks home. A season turns.'),
+            ('intro_home', 'The stone clicks home. A season turns.'),
             ('intro_seat', '“Now the board wants a player.”'),
           ],
-          _outroCues)),
+          _outroCues),
+      [
+        '“A runaway stone? I saw it. A game first.”',
+        '“It rolled right past me. Beat me and I will point.”',
+        '“You found it? One game, then we put it back.”',
+      ]),
   Errand(
       'The Empty Seat',
       'A seat at the Great Board is waiting. It is earned on the road.',
@@ -110,7 +124,12 @@ const errands = <Errand>[
             ('intro_seat', 'You sit. The kettle comes your way.'),
             ('intro_long', '“Your move. Nobody has ever finished it.”'),
           ],
-          _outroCues)),
+          _outroCues),
+      [
+        '“After the empty seat? Show me you can play.”',
+        '“A seat is earned. Sit down and earn it.”',
+        '“The chair is yours if you can take a game off me.”',
+      ]),
   Errand(
       'The Long Game',
       'The oldest game there is, and every wizard is playing their best.',
@@ -130,7 +149,12 @@ const errands = <Errand>[
             ('intro_long', 'The Great Board glows from end to end.'),
             ('intro_archmage', 'The kettle goes on anyway.'),
           ],
-          _outroCues)),
+          _outroCues),
+      [
+        '“So you are in the Long Game now. Your move.”',
+        '“Every game counts now. Make it a good one.”',
+        '“Let us see how the Great Board likes you.”',
+      ]),
 ];
 
 Errand errandFor(int tier) => errands[tier.clamp(0, errands.length - 1)];

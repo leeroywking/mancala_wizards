@@ -346,7 +346,10 @@ void main() {
     await shot(tester, null, '9_title_continue_small');
     await tester.tap(find.text('Continue your run'));
     await tester.pump();
-    expect(c.phase, Phase.intro);
+    await tester.pump(const Duration(milliseconds: 400));
+    // Back in the same duel, not at a fresh deal.
+    expect(c.phase, Phase.duel);
+    expect(tester.takeException(), isNull);
     expect(c.run.rivalIndex, runLength - 1);
     expect(c.run.familiars.length, 6);
     await tester.tap(find.byKey(const Key('menu')));
@@ -354,7 +357,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('giveUp')));
     await tester.pump();
-    expect(c.phase, Phase.intro); // asks first
+    expect(c.phase, Phase.duel); // asks first
     expect(find.text('Really give up? Tap again'), findsOneWidget);
     await tester.tap(find.byKey(const Key('giveUp')));
     await tester.pump();
@@ -435,8 +438,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 6));
     expect(c.phase, Phase.title);
-    expect(c.store.read(), saved);
     expect(tester.takeException(), isNull);
+    // The move that was made is kept: coming back does not undo it or
+    // deal a fresh board, and the rival still gets their answer.
+    expect(c.store.read(), isNot(saved));
+    final back = RunController(
+        rng: Random(4), speed: 0, rules: const Rules(), store: c.store);
+    back.continueRun();
+    await tester.pump();
+    expect(back.duel, isNotNull);
+    expect(back.duel!.hp[0], lessThanOrEqualTo(1));
+    expect(back.phase, anyOf(Phase.duel, Phase.defeat));
 
     // Same in the tutorial's practice duel.
     c.startTutorial();

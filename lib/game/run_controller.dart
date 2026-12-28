@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -228,7 +229,10 @@ class RunController extends ChangeNotifier {
         Phase.won => 'won',
         _ => 'intro',
       },
-      'run': run.toJson()
+      'run': run.toJson(),
+      // A duel in progress is kept move by move, so leaving one and coming
+      // back picks it up where it was, not from a fresh deal.
+      if (phase == Phase.duel && duel != null) 'duel': duel!.toJson(),
     }));
   }
 
@@ -243,6 +247,10 @@ class RunController extends ChangeNotifier {
       walkFrom = null;
       lesson = null;
       _tutor = null;
+      final saved = j['duel'];
+      if (saved != null && _resumeDuel(saved as Map<String, dynamic>)) {
+        return;
+      }
       if (j['phase'] == 'won') {
         // The duel was already won: go on to its boon or the stall.
         afterWin();
@@ -258,6 +266,37 @@ class RunController extends ChangeNotifier {
       store.write(null);
     }
     notifyListeners();
+  }
+
+  /// Go back into the duel that was being played when the game was left.
+  /// False if the saved duel does not fit; the duel then starts afresh.
+  bool _resumeDuel(Map<String, dynamic> saved) {
+    final DuelState d;
+    try {
+      d = run.startDuel()..restore(saved);
+    } catch (_) {
+      return false;
+    }
+    duel = d;
+    view = d.snap();
+    targeting = null;
+    opening = null;
+    busy = false;
+    banner = 'Your move.';
+    bannerSide = 0;
+    phase = Phase.duel;
+    if (d.winner != null) {
+      // Left while the last blow was landing: settle it now.
+      _afterAction();
+    } else if (d.current == 1) {
+      banner = '${rival.name} to move.';
+      bannerSide = 1;
+      notifyListeners();
+      _act(() => const []);
+    } else {
+      notifyListeners();
+    }
+    return true;
   }
 
   /// Give up the run in progress and go back to the title.
@@ -336,6 +375,8 @@ class RunController extends ChangeNotifier {
     opening = null;
     bannerSide = 0;
     phase = Phase.duel;
+    _save();
+    _boardReady = Completer<void>();
     // The opening shows where the luck came from, so it is only played
     // when there was some: a fixed board with a fixed first mover (as the
     // tests use) starts at once. So does everything at speed 0.
@@ -362,9 +403,21 @@ class RunController extends ChangeNotifier {
     }
   }
 
+  Completer<void>? _boardReady;
+
+  /// Called by the board once it is loaded and drawing.
+  void boardReady() {
+    final r = _boardReady;
+    if (r != null && !r.isCompleted) r.complete();
+  }
+
   /// Play the opening, then hand over to whoever moves first. [busy] is
   /// set throughout, so taps and spells are ignored.
   Future<void> _open(DuelState d, bool dealt, bool tossed) async {
+    // Wait for the board to be on screen, so a slow start does not eat
+    // into the deal. Not for long: the duel must start regardless.
+    await Future.any([_boardReady!.future, _wait(2500)]);
+    if (!_live(d)) return;
     if (dealt) {
       opening = Opening.deal;
       banner = 'The stones are shuffled and dealt…';
@@ -444,11 +497,16 @@ class RunController extends ChangeNotifier {
   Future<void> _act(List<DuelEvent> Function() action) async {
     final d = duel!;
     busy = true;
-    await _show(action());
+    // The move is saved as soon as it is made, before it is shown.
+    final mine = action();
+    if (!inTutorial) _save();
+    await _show(mine);
     while (_live(d) && d.winner == null && d.current == 1) {
       await _wait(500);
       if (!_live(d)) return;
-      await _show(d.play(chooseMove(d, rival.level, _rng)));
+      final theirs = d.play(chooseMove(d, rival.level, _rng));
+      if (!inTutorial) _save();
+      await _show(theirs);
     }
     if (!_live(d)) return;
     _afterAction();
