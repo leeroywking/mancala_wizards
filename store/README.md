@@ -30,6 +30,12 @@ in the console, because Google changes them.
 - **Privacy policy**: `PRIVACY.md` at the top of the repository.
 - **Adaptive launcher icon**, game category in the manifest, and drawing
   into the camera-cutout area.
+- **16 KB memory pages.** Play requires this for apps targeting Android 15
+  and later. The native libraries are built 16 KB aligned and the Android
+  Gradle Plugin is 8.7, which packs them correctly.
+- **Checked on an Android 16 emulator**: launches, fills the screen in
+  landscape, the back button closes the Story page and leaves from the
+  title, and the launcher icon is not clipped.
 
 ## Answers for the console forms
 
@@ -45,19 +51,19 @@ in the console, because Google changes them.
   board game, not a gambling game; the coin toss only decides who moves
   first.
 - **Government, financial, health, news app:** no to all.
-- **Art:** the paintings were generated with an Apache-2.0 image model
-  (see `tools/art`). Play's AI-generated content policy covers apps that
-  generate content for users, which this app does not do.
-
 ## Decisions that are yours
 
-1. **Target audience.** If you include any age group under 13, the app
+1. **Package name.** `com.mancalawizards.game` can never be changed after
+   the first upload. Say so now if you want a different one.
+2. **Target audience.** If you include any age group under 13, the app
    falls under Play's Families policy. It should meet that policy as it
-   stands (no ads, no data, no links out), but review takes longer and the
-   rules are stricter for every later update. Choosing 13 and over avoids
-   it; the game stays just as kid friendly either way.
-2. **Contact email** shown publicly on the listing.
-3. **Countries** to distribute in.
+   stands (no ads, no data, no links out), but the rules are stricter for
+   every later update. Declaring 13 and over may not avoid it: with a
+   child hero and storybook art, Play may still judge the app to appeal to
+   children and ask you to comply. Read the Families policy before
+   choosing.
+3. **Contact email** shown publicly on the listing.
+4. **Countries** to distribute in.
 
 ## Steps in the Play Console
 
@@ -77,7 +83,7 @@ in the console, because Google changes them.
 
 ## Not done yet
 
-- Never run on a physical phone by the developer tooling; sound has not
-  been heard on the emulator. Play both before the closed test.
+- It has only been run on emulators, and nobody has heard the sound.
+  Play it on a real phone before the closed test.
 - No tablet or Chromebook screenshots. They are optional.
 - No pre-launch report yet; Play produces one on the first upload.
