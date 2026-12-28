@@ -63,9 +63,8 @@ class TitleScreen extends StatelessWidget {
                   Text('Mancala Wizards',
                       style: ink(52, height: 1, title: true)),
                   const SizedBox(height: 6),
-                  Text(
-                      'A letter for the Archmage. Nobody will point the way without a game.',
-                      style: ink(18, italic: true)),
+                  Text(errandFor(c.difficulty).tagline,
+                      key: const Key('tagline'), style: ink(18, italic: true)),
                   const SizedBox(height: 22),
                   if (c.hasSave) ...[
                     InkButton('Continue your run',
@@ -772,19 +771,23 @@ class EndScreen extends StatelessWidget {
               WizardPortrait(won ? Pal.teal : Pal.rivalRobes[rival.hue],
                   won ? 2 : rival.hue + 5,
                   size: 64),
-              Text(won ? 'Letter delivered' : 'Outplayed',
+              Text(won ? errandFor(c.run.difficulty).done : 'Outplayed',
                   style: ink(44, height: 1.1, title: true)),
-              Text(
-                  won
-                      ? 'The Archmage reads it twice and puts the kettle on.'
-                      : '${rival.name} stopped you in '
-                          '${biomeNames[c.run.act]}, duel '
-                          '${c.run.rivalIndex + 1} of $runLength.',
-                  style: ink(18, italic: true)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Text(
+                    won
+                        ? errandFor(c.run.difficulty).ending
+                        : '${rival.name} stopped you in '
+                            '${biomeNames[c.run.act]}, duel '
+                            '${c.run.rivalIndex + 1} of $runLength.',
+                    textAlign: TextAlign.center,
+                    style: ink(17, italic: true)),
+              ),
               if (won && c.newlyUnlocked != null)
                 Text(
-                    'Word spreads. ${difficulties[c.newlyUnlocked!].name} '
-                    'rivals will meet you on the next journey.',
+                    'A new errand: ${errandFor(c.newlyUnlocked!).name}. '
+                    'The wizards on the road will play sharper.',
                     key: const Key('unlocked'),
                     style: ink(16)),
               const SizedBox(height: 12),

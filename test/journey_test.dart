@@ -8,12 +8,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mancala_wizards/core/ai.dart';
+import 'package:mancala_wizards/core/content.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
 import 'package:mancala_wizards/game/feel.dart';
 import 'package:mancala_wizards/main.dart';
 import 'package:mancala_wizards/ui/art.dart';
 import 'package:mancala_wizards/ui/journey.dart';
 import 'package:mancala_wizards/ui/opening.dart';
+
+Future<void> finish(RunController c, {required bool win}) async {
+  c.beginDuel();
+  c.duel!.hp[win ? 1 : 0] = 1;
+  c.duel!.hp[win ? 0 : 1] = 9999;
+  var guard = 0;
+  while (c.phase == Phase.duel && guard++ < 500) {
+    final legal = [
+      for (var i = 0; i < 6; i++)
+        if (c.duel!.board.count(0, i) > 0) i
+    ];
+    // To lose, play badly; to win, play well.
+    await c.tapPit(
+        0, win ? chooseMove(c.duel!, 3, Random(guard)) : legal.first);
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -172,6 +190,33 @@ void main() {
       expect(r.bottom, lessThanOrEqualTo(360));
       expect(r.top, greaterThanOrEqualTo(0));
     }
+  });
+
+  testWidgets('small screen: the ending names the next errand', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720); // 640 x 360 dp
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(Art.load);
+    final c = RunController(
+        rng: Random(5),
+        speed: 0,
+        store: MemoryStore()..meta = '{"unlocked":2,"chosen":2}');
+    final key = GlobalKey();
+    await tester
+        .pumpWidget(RepaintBoundary(key: key, child: MancalaWizardsApp(c)));
+    expect(find.text(errands[2].tagline), findsOneWidget);
+    c.newRun();
+    c.pickFamiliar(c.picks.first);
+    c.run.rivalIndex = runLength - 1;
+    await tester.runAsync(() => finish(c, win: true));
+    expect(c.phase, Phase.victory);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+    await shot(tester, key, 'small_victory');
+    expect(find.text('Stone returned'), findsOneWidget);
+    expect(find.textContaining('The Empty Seat'), findsOneWidget);
+    expect(tester.getRect(find.text('New run')).bottom, lessThanOrEqualTo(360));
   });
 }
 

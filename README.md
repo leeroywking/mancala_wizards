@@ -43,6 +43,10 @@ at every stall and duel start.
 There is no difficulty picker. The first journey is against Apprentice
 rivals, who grow sharper stop by stop; winning a run at the highest tier
 reached unlocks the next (Adept, Archmage, Legend) for the following run.
+Each finished journey also opens the next errand: the Archmage lets you in
+on the Long Game that wizards have been playing for a thousand years, then
+sends you after the Wandering Stone, the Empty Seat and the Long Game
+itself.
 Two lost runs in a row offer the gentler Novice tier.
 
 ## Sound and feel
