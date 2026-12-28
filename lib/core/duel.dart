@@ -86,6 +86,10 @@ class DuelState {
   /// Times the board has been reset. Each one adds +1 mult to both sides.
   int storm = 0;
 
+  /// Turns each side has finished. The first round lasts until both have
+  /// had one, and while it lasts the player is under the opening ward.
+  final List<int> turnsDone = [0, 0];
+
   /// Captures the player has made this run, this duel included (Pack Rat).
   int captures;
 
@@ -137,7 +141,16 @@ class DuelState {
         bonusGold = o.bonusGold,
         winner = o.winner {
     plentyUsed.addAll(o.plentyUsed);
+    turnsDone
+      ..[0] = o.turnsDone[0]
+      ..[1] = o.turnsDone[1];
   }
+
+  /// True in the first round. No rival strike can take the player under
+  /// [openingFloor] of their health until both wizards have had a turn, so
+  /// nobody is beaten before they have played.
+  bool get openingWard =>
+      turnsDone[0] < wardRounds || turnsDone[1] < wardRounds;
 
   DuelState copy() => DuelState._copy(this);
 
@@ -151,6 +164,7 @@ class DuelState {
         'turnBonus': turnBonus,
         'plenty': plentyUsed.toList(),
         'storm': storm,
+        'turnsDone': turnsDone,
         'captures': captures,
         'bonusGold': bonusGold,
         'asleep': asleep?.name,
@@ -175,6 +189,12 @@ class DuelState {
       ..clear()
       ..addAll((j['plenty'] as List).cast<int>());
     storm = j['storm'] as int;
+    // Saves from before the opening ward carry no count: treat it as over.
+    final t = (j['turnsDone'] as List?)?.cast<int>() ??
+        const [wardRounds, wardRounds];
+    turnsDone
+      ..[0] = t[0]
+      ..[1] = t[1];
     captures = j['captures'] as int;
     bonusGold = j['bonusGold'] as int;
     final a = j['asleep'];
@@ -435,6 +455,7 @@ class DuelState {
   }
 
   void _pass(int from) {
+    turnsDone[from]++;
     current = 1 - from;
     chain = 0;
     bank = 0;
@@ -490,14 +511,26 @@ class DuelState {
       dmg = max(0, dmg - 2);
     }
     final foe = 1 - side;
+    final raw = dmg;
+    var warded = false;
+    if (side == 1 && openingWard) {
+      final floor = (maxHp[0] * openingFloor).ceil();
+      if (hp[0] - dmg < floor) {
+        dmg = max(0, hp[0] - floor);
+        warded = true;
+      }
+    }
     hp[foe] = max(0, hp[foe] - dmg);
     if (side == 1 && twist(Twist.leech) && dmg > 0) {
       hp[1] = min(maxHp[1], hp[1] + dmg ~/ 2);
-      note = ' · leeches ${dmg ~/ 2}';
+      note = '$note · leeches ${dmg ~/ 2}';
     }
     final plus = side == 0 && strikeBonus > 0 ? ' + $strikeBonus' : '';
     ev.add(DuelEvent(EvType.score, side, snap(),
-        amount: dmg, text: '$chips × $mult$plus = $dmg$note'));
+        amount: dmg,
+        text: warded
+            ? '$chips × $mult = $raw · your ward holds: $dmg$note'
+            : '$chips × $mult$plus = $dmg$note'));
     if (hp[foe] == 0) {
       winner = side;
       ev.add(DuelEvent(EvType.win, side, snap()));

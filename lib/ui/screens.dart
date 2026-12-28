@@ -34,6 +34,8 @@ A violet double ring marks a pit that earns an extra turn. A red ring marks a ca
 
 A run is nine duels across three lands: Russetwood, Lanternmire and Cloudstair. Every third duel is a boss who bends a rule. A coin toss decides who moves first, and each board is laid out a little differently.
 
+Nobody is beaten before they have played: until both wizards have had a turn, a ward keeps a quarter of your health safe.
+
 Familiars and pit runes last the whole run. Spells are used once and do not cost your turn. A Phoenix Feather lets you fight a lost duel again.
 
 New here? The Tutorial on the title screen teaches all of this by doing.''';

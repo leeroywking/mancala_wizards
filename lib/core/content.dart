@@ -339,6 +339,12 @@ class Rules {
 const standardRules = Rules(coinFlip: true, scatter: 10, wild: 2);
 
 const playerMaxHp = 80;
+
+/// Share of your health the opening ward keeps safe in the first round.
+const openingFloor = 0.25;
+
+/// Rounds the opening ward lasts. A round is one turn for each wizard.
+const wardRounds = 1;
 const tonicHp = 5;
 const maxFamiliars = 4;
 const maxSpells = 3;

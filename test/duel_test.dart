@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:mancala_wizards/core/board.dart';
 import 'package:mancala_wizards/core/content.dart';
 import 'package:mancala_wizards/core/duel.dart';
 import 'package:mancala_wizards/core/run.dart';
+import 'package:mancala_wizards/core/sim.dart';
 
 const dummy = Rival('Test', 'the Dummy', 100, 1, 1, 0);
 
@@ -72,7 +74,10 @@ void main() {
   });
 
   test('a dry row sweeps both sides home, strikes, and raises the storm', () {
-    final d = duel([0, 0, 0, 0, 0, 1], [4, 4, 4, 4, 4, 4]);
+    // Past the first round, so the opening ward does not soften the sweep.
+    final d = duel([0, 0, 0, 0, 0, 1], [4, 4, 4, 4, 4, 4])
+      ..turnsDone[0] = 1
+      ..turnsDone[1] = 1;
     final ev = d.play(5);
     expect(d.hp[1], 98); // 1 chip x (1 + 1 extra turn)
     expect(d.hp[0], 40 - 24); // rival sweeps 24 stones at x1
@@ -488,6 +493,83 @@ void main() {
         }
       }
     }
+  });
+
+  group('opening ward', () {
+    // A rival who hits far harder than any real one, about to chain an
+    // extra turn into a capture: 6 chips at mult 31.
+    DuelState brute() => DuelState(
+        playerHp: 80,
+        rival: const Rival('Test', 'the Brute', 100, 30, 1, 0),
+        familiars: const [],
+        rng: Random(1),
+        board: Board.fromCounts([4, 4, 4, 4, 4, 4], [4, 4, 4, 1, 1, 1]))
+      ..current = 1;
+
+    test('no rival strike can beat you in the first round', () {
+      final d = brute();
+      expect(d.openingWard, isTrue);
+      d.play(5);
+      final ev = d.play(4);
+      expect(d.winner, isNull);
+      expect(d.hp[0], (80 * openingFloor).ceil());
+      final strike = ev.firstWhere((e) => e.type == EvType.score);
+      expect(strike.text, contains('ward holds'));
+      expect(strike.amount, 60);
+      // The ward lasts until both wizards have had a turn.
+      expect(d.openingWard, isTrue);
+      d.play(1);
+      expect(d.openingWard, isFalse);
+    });
+
+    test('the same strike lands in full once the first round is over', () {
+      final d = brute()
+        ..turnsDone[0] = 1
+        ..turnsDone[1] = 1;
+      d.play(5);
+      d.play(4);
+      expect(d.winner, 1);
+    });
+
+    test('the ward covers the rival\'s first turn when you move first', () {
+      final d = brute()..current = 0;
+      d.play(0);
+      expect(d.current, 1);
+      expect(d.openingWard, isTrue);
+    });
+
+    test('a rival planning ahead knows the ward is there', () {
+      final d = brute();
+      d.play(5);
+      final c = d.copy()..play(4);
+      expect(c.winner, isNull);
+    });
+
+    test('a duel saved before the ward existed comes back without it', () {
+      final d = brute();
+      final old = d.toJson()..remove('turnsDone');
+      final again = brute()
+        ..restore(jsonDecode(jsonEncode(old)) as Map<String, dynamic>);
+      expect(again.openingWard, isFalse);
+    });
+
+    test('a duel saved in the first round comes back still warded', () {
+      final d = brute();
+      final again = brute()
+        ..restore(jsonDecode(jsonEncode(d.toJson())) as Map<String, dynamic>);
+      expect(again.openingWard, isTrue);
+    });
+  });
+
+  test('fuzzed runs break no rules', () {
+    final log = FuzzLog();
+    for (var seed = 0; seed < 150; seed++) {
+      log.add(fuzzRun(seed));
+    }
+    expect(log.failures, isEmpty);
+    expect(log.moves, greaterThan(5000));
+    expect(log.casts, greaterThan(20));
+    expect(log.saveChecks, greaterThan(1000));
   });
 }
 

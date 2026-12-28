@@ -6,9 +6,13 @@
 //   dart run tools/sim.dart combos [games]    every familiar alone and in pairs
 //   dart run tools/sim.dart builds [runs]     whole runs by starting familiar
 //   dart run tools/sim.dart bosses [games]    each boss against each familiar
+//   dart run tools/sim.dart verify [--update]   the release gate: 10,000 runs + 10,000 fuzzed runs
+//   dart run tools/sim.dart early [runs]      how early rivals win
 //   dart run tools/sim.dart trace [player] [rival] [seed]   one duel, move by move
 //
 // ignore_for_file: avoid_print
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:mancala_wizards/core/ai.dart';
@@ -51,12 +55,14 @@ class RunStats {
 }
 
 Future<RunStats> runBatch(int difficulty, int player, int n,
-    {Rules rules = standardRules, FamiliarId? start}) async {
+    {Rules rules = standardRules,
+    FamiliarId? start,
+    bool choices = true}) async {
   final parts = await fanOut(n, (g) {
     final per = List.generate(runLength, (_) => Tally());
     final log = playRun(
         difficulty, player, Random(g * 104729 + player * 17 + difficulty),
-        perDuel: per, rules: rules, start: start, measureChoices: true);
+        perDuel: per, rules: rules, start: start, measureChoices: choices);
     return (log.won, log.feathersUsed, log.goldLeft, per);
   });
   final out = RunStats();
@@ -232,6 +238,184 @@ Future<void> bossTable(int games) async {
   }
 }
 
+/// How early rivals win: by turns the player had begun, per difficulty.
+Future<void> early(int n) async {
+  for (var d = 0; d < difficulties.length; d++) {
+    for (final p in [0, 1, 3]) {
+      final s = await runBatch(d, p, n);
+      final all = Tally();
+      for (final t in s.per) {
+        all.add(t);
+      }
+      final losses = all.games - all.wins;
+      print(
+          '${difficulties[d].name.padRight(10)} ${aiLevels[p].name.padRight(8)}'
+          ' duels ${all.games} lost $losses  by turns begun 0/1/2/3+ '
+          '${all.koByTurn.join('/')}  most lost before 2nd turn '
+          '${all.openingMax}  first-duel losses '
+          '${s.per[0].games - s.per[0].wins}/${s.per[0].games}');
+    }
+  }
+}
+
+const baselinePath = 'tools/verify/baseline.json';
+const verifyPlayers = [0, 1, 2, 3];
+const verifyRuns = 500;
+const fuzzRuns = 10000;
+
+/// The release gate. Plays 10,000 whole runs with fixed seeds (every
+/// difficulty against four kinds of player) and 10,000 fuzzed runs that
+/// check the rules after every action. Seeds are fixed, so the same code
+/// always gives the same numbers: any difference from the committed
+/// baseline is a real change in how the game plays. Fails on a broken rule,
+/// a first-round knockout, a balance target missed, or an unexplained
+/// drift. After an intended gameplay change, rerun with --update and commit
+/// the new baseline.
+Future<bool> verify(bool update) async {
+  final problems = <String>[];
+  final cells = <String, Map<String, num>>{};
+  final rate = <String, double>{};
+  var runs = 0, duels = 0, ko = 0, saves = 0;
+  // Rival wins by turns the player had begun. Counted from the moves
+  // played, not from the ward's own bookkeeping.
+  final early = [0, 0, 0, 0];
+  print('Whole runs, $verifyRuns per cell: run won, duels won of $runLength, '
+      'first duel won');
+  for (var d = 0; d < difficulties.length; d++) {
+    for (final p in verifyPlayers) {
+      final s = await runBatch(d, p, verifyRuns, choices: false);
+      final all = Tally();
+      for (final t in s.per) {
+        all.add(t);
+      }
+      final key = '${difficulties[d].name}/${aiLevels[p].name}';
+      rate[key] = s.cleared / s.runs;
+      runs += s.runs;
+      duels += all.games;
+      ko += all.round1Ko;
+      saves += all.wardSaves;
+      for (var i = 0; i < early.length; i++) {
+        early[i] += all.koByTurn[i];
+      }
+      cells[key] = {
+        'runsWon': s.cleared,
+        'duelsWon': s.reached,
+        'duels': all.games,
+        'firstDuelLost': s.per[0].games - s.per[0].wins,
+        'moves': all.moves,
+        'damage': all.damage,
+        'rivalBiggest': all.foeBiggest,
+        'wardSaves': all.wardSaves,
+        'round1Ko': all.round1Ko,
+      };
+      print('  ${key.padRight(20)}${pct(rate[key]!)}'
+          '  ${(s.reached / s.runs).toStringAsFixed(1)}'
+          '  ${pct(s.per[0].winRate)}');
+    }
+  }
+  if (ko > 0) problems.add('$ko rival wins inside the first round');
+  if (early[0] > 0) {
+    problems.add('${early[0]} rival wins before the player had a turn');
+  }
+
+  // Balance targets. Wide on purpose: they catch a broken curve.
+  void band(String key, double lo, double hi) {
+    final v = rate[key]!;
+    if (v < lo || v > hi) {
+      problems.add('$key wins ${pct(v).trim()} of runs, '
+          'target ${pct(lo).trim()} to ${pct(hi).trim()}');
+    }
+  }
+
+  band('Novice/Casual', 0.6, 0.97);
+  band('Adept/Planner', 0.4, 0.9);
+  band('Adept/Casual', 0.12, 0.55);
+  for (var d = 0; d < 4; d++) {
+    final n = difficulties[d].name;
+    if (rate['$n/Planner']! < rate['$n/Fumbler']! + 0.2) {
+      problems.add('$n: skill barely matters');
+    }
+  }
+
+  final parts = await fanOut(fuzzRuns, fuzzRun);
+  final fuzz = FuzzLog();
+  for (final f in parts) {
+    fuzz.add(f);
+  }
+  print('\nFuzzed runs: ${fuzz.runs} runs, ${fuzz.duels} duels, '
+      '${fuzz.moves} moves, ${fuzz.casts} spells, ${fuzz.resets} board '
+      'resets, ${fuzz.saveChecks} save round trips, ${fuzz.cleared} runs '
+      'cleared, ward stepped in ${fuzz.wardSaves} times');
+  for (final f in fuzz.failures.take(10)) {
+    problems.add('fuzz: $f');
+  }
+  if (fuzz.failures.length > 10) {
+    problems.add('fuzz: ${fuzz.failures.length - 10} more failures');
+  }
+
+  final version = RegExp(r'^version: (\S+)', multiLine: true)
+      .firstMatch(File('pubspec.yaml').readAsStringSync())![1];
+  final result = {
+    'runs': runs,
+    'duels': duels,
+    'round1Ko': ko,
+    'wardSaves': saves,
+    'rivalWinsByPlayerTurnsBegun': early,
+    'cells': cells,
+    'fuzz': {
+      'runs': fuzz.runs,
+      'duels': fuzz.duels,
+      'moves': fuzz.moves,
+      'spells': fuzz.casts,
+      'boardResets': fuzz.resets,
+      'saveRoundTrips': fuzz.saveChecks,
+      'runsCleared': fuzz.cleared,
+      'wardSaves': fuzz.wardSaves,
+      'failures': fuzz.failures.length,
+    },
+  };
+  print('Scripted runs: $runs runs, $duels duels, $ko first-round knockouts, '
+      'ward stepped in during $saves duels.\n'
+      'Rival wins by turns the player had begun (0, 1, 2, 3 or more): '
+      '${early.join(', ')}');
+
+  final file = File(baselinePath);
+  final old = file.existsSync()
+      ? jsonDecode(file.readAsStringSync()) as Map<String, dynamic>
+      : null;
+  final same = old != null && jsonEncode(old['result']) == jsonEncode(result);
+  if (old != null && !same) {
+    print('\nChanged since the baseline (${old['version']}):');
+    final was = (old['result']['cells'] as Map).cast<String, dynamic>();
+    for (final k in cells.keys) {
+      final a = was[k]?['runsWon'], b = cells[k]!['runsWon'];
+      if (a != b) {
+        print('  ${k.padRight(20)} runs won '
+            '${a == null ? '-' : pct(a / verifyRuns).trim()}'
+            ' -> ${pct(b! / verifyRuns).trim()}');
+      }
+    }
+    if (jsonEncode(old['result']['fuzz']) != jsonEncode(result['fuzz'])) {
+      print('  fuzz coverage counts differ');
+    }
+  }
+  if (problems.isEmpty && (update || old == null)) {
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert({
+          'version': version,
+          'result': result
+        })}\n');
+    print('\nBaseline written to $baselinePath for $version.');
+  } else if (problems.isEmpty && !same) {
+    problems.add('results differ from the committed baseline. If the change '
+        'is intended, rerun with --update and commit the baseline');
+  }
+  print(problems.isEmpty
+      ? '\nVERIFIED: ${runs + fuzz.runs} runs, no broken rules.'
+      : '\nFAILED:\n${problems.map((p) => '  - $p').join('\n')}');
+  return problems.isEmpty;
+}
+
 void trace(int player, int rival, int seed) {
   final rng = Random(seed);
   final r = Rival('Rival', '', 100, 1, rival, 0);
@@ -268,6 +452,12 @@ Future<void> main(List<String> args) async {
           args.length > 2 ? [FamiliarId.values.byName(args[2])] : null);
     case 'bosses':
       await bossTable(arg(1, 600));
+    case 'verify':
+      final ok = await verify(args.contains('--update'));
+      print('\n${sw.elapsed.inSeconds}s');
+      exit(ok ? 0 : 1);
+    case 'early':
+      await early(arg(1, 1000));
     case 'trace':
       trace(arg(1, 1), arg(2, 2), arg(3, 1));
     default:

@@ -72,7 +72,51 @@ weaker player win sometimes. In the simulator the coin toss did most of the
 work, the uneven layout some, and the special stones none (they are there
 for flavour). Together with roughly 40% less rival health to compensate,
 the gap between a careless and a planning player on Adept went from
-23% v 83% of runs won to about 27% v 67%.
+23% v 83% of runs won to about 27% v 67% (25% v 70% since the opening
+ward).
+
+## Verified with 20,000 games
+
+    dart run tools/sim.dart verify
+
+plays 10,000 whole runs with fixed seeds (500 for each of the five
+difficulties against four kinds of simulated player, about 68,000 duels)
+and then 10,000 fuzzed runs (about 47,000 more duels), on every core, in
+about three minutes. From v0.9.1 on, every gameplay change has to pass it
+before a release.
+
+The fuzzed runs are played badly on purpose: random legal moves mixed with
+an AI, any spell on any pit it is allowed on, random shopping. After every
+single action (about 1.3 million of them) they check that health stays in
+range, that a duel ends exactly when someone runs out, that there is always
+a legal move, that no stone is lost or made except by the things that say
+so, that nobody is beaten in the first round, and, on a quarter of them,
+that a duel saved at that moment loads back the same.
+
+Because the seeds are fixed, the same code always gives the same numbers.
+They are committed in `tools/verify/baseline.json`, and `verify` fails if
+anything differs, so a change that shifts the balance cannot slip through
+unnoticed. After an intended change, `verify --update` rewrites the
+baseline and the diff of that file shows what the change did to the game.
+`flutter test` runs a small sample of the same checks.
+
+What it does not show: that the game is fun, or that a real person plays
+like any of the simulated ones. The scripted runs cover the four weaker
+simulated players (Fumbler to Planner); the two strongest are too slow to
+include.
+
+## The opening ward
+
+Until both wizards have had a turn, no rival strike can take you below a
+quarter of your health, so you are never beaten before you have played.
+Before the ward, a rival who moved first and chained well did exactly that
+in about one duel in a hundred. The ward steps in during about 1.4% of
+duels and lifts whole-run win rates by 0 to 3 points.
+
+It does not promise a long duel. A rival who moves first can still knock
+you down to a quarter and finish you on their second turn, after you have
+had one turn of your own; that happens in under 1% of duels. `wardRounds`
+in `lib/core/content.dart` sets how long the ward lasts.
 
 ## Headless simulator
 
@@ -90,16 +134,17 @@ animation, spread over every core. `tools/sim.dart` drives it:
 The AI has six levels, from Fumbler (follows the board hints, blunders 60%
 of the time) to Master (reads three turns ahead). A difficulty sets a level
 for each of the nine rivals. Whole runs won by a simulated player of each
-skill (400 runs each):
+skill (500 runs each from `verify`; Wary and Master from 400 runs of
+`report`):
 
 | Player  | Novice | Apprentice | Adept | Archmage | Legend |
 |---------|-------:|-----------:|------:|---------:|-------:|
-| Fumbler |    45% |        13% |    1% |       0% |     0% |
-| Casual  |    89% |        62% |   27% |       6% |     0% |
-| Greedy  |    96% |        70% |   52% |      22% |     1% |
-| Planner |    98% |        86% |   67% |      31% |     3% |
-| Wary    |   100% |        99% |   96% |      89% |    29% |
-| Master  |   100% |       100% |   99% |      96% |    47% |
+| Fumbler |    45% |        11% |    1% |       0% |     0% |
+| Casual  |    86% |        57% |   25% |       5% |     0% |
+| Greedy  |    96% |        71% |   53% |      23% |     1% |
+| Planner |    99% |        89% |   70% |      37% |     4% |
+| Wary    |   100% |       100% |   98% |      90% |    30% |
+| Master  |   100% |       100% |   99% |      96% |    50% |
 
 The simulated player shops by a fixed preference list and only casts Mend,
 so a person who uses spells and runes well should do somewhat better.

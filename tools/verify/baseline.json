@@ -1,0 +1,248 @@
+{
+  "version": "0.9.1+14",
+  "result": {
+    "runs": 10000,
+    "duels": 68435,
+    "round1Ko": 0,
+    "wardSaves": 948,
+    "rivalWinsByPlayerTurnsBegun": [
+      0,
+      495,
+      917,
+      10276
+    ],
+    "cells": {
+      "Novice/Fumbler": {
+        "runsWon": 226,
+        "duelsWon": 3538,
+        "duels": 4217,
+        "firstDuelLost": 36,
+        "moves": 109129,
+        "damage": 376721,
+        "rivalBiggest": 133,
+        "wardSaves": 36,
+        "round1Ko": 0
+      },
+      "Novice/Casual": {
+        "runsWon": 430,
+        "duelsWon": 4268,
+        "duels": 4521,
+        "firstDuelLost": 8,
+        "moves": 85787,
+        "damage": 454564,
+        "rivalBiggest": 143,
+        "wardSaves": 32,
+        "round1Ko": 0
+      },
+      "Novice/Greedy": {
+        "runsWon": 479,
+        "duelsWon": 4437,
+        "duels": 4570,
+        "firstDuelLost": 1,
+        "moves": 67773,
+        "damage": 473193,
+        "rivalBiggest": 139,
+        "wardSaves": 28,
+        "round1Ko": 0
+      },
+      "Novice/Planner": {
+        "runsWon": 496,
+        "duelsWon": 4484,
+        "duels": 4563,
+        "firstDuelLost": 0,
+        "moves": 58269,
+        "damage": 475718,
+        "rivalBiggest": 148,
+        "wardSaves": 30,
+        "round1Ko": 0
+      },
+      "Apprentice/Fumbler": {
+        "runsWon": 53,
+        "duelsWon": 2531,
+        "duels": 3457,
+        "firstDuelLost": 28,
+        "moves": 98354,
+        "damage": 306732,
+        "rivalBiggest": 131,
+        "wardSaves": 39,
+        "round1Ko": 0
+      },
+      "Apprentice/Casual": {
+        "runsWon": 286,
+        "duelsWon": 3906,
+        "duels": 4456,
+        "firstDuelLost": 13,
+        "moves": 94180,
+        "damage": 522523,
+        "rivalBiggest": 130,
+        "wardSaves": 63,
+        "round1Ko": 0
+      },
+      "Apprentice/Greedy": {
+        "runsWon": 356,
+        "duelsWon": 4209,
+        "duels": 4639,
+        "firstDuelLost": 3,
+        "moves": 82923,
+        "damage": 576804,
+        "rivalBiggest": 136,
+        "wardSaves": 56,
+        "round1Ko": 0
+      },
+      "Apprentice/Planner": {
+        "runsWon": 443,
+        "duelsWon": 4394,
+        "duels": 4628,
+        "firstDuelLost": 1,
+        "moves": 67777,
+        "damage": 592286,
+        "rivalBiggest": 137,
+        "wardSaves": 51,
+        "round1Ko": 0
+      },
+      "Adept/Fumbler": {
+        "runsWon": 3,
+        "duelsWon": 1627,
+        "duels": 2622,
+        "firstDuelLost": 206,
+        "moves": 69268,
+        "damage": 166085,
+        "rivalBiggest": 122,
+        "wardSaves": 39,
+        "round1Ko": 0
+      },
+      "Adept/Casual": {
+        "runsWon": 125,
+        "duelsWon": 3210,
+        "duels": 4040,
+        "firstDuelLost": 50,
+        "moves": 87738,
+        "damage": 408440,
+        "rivalBiggest": 134,
+        "wardSaves": 80,
+        "round1Ko": 0
+      },
+      "Adept/Greedy": {
+        "runsWon": 264,
+        "duelsWon": 3921,
+        "duels": 4535,
+        "firstDuelLost": 42,
+        "moves": 85120,
+        "damage": 529859,
+        "rivalBiggest": 143,
+        "wardSaves": 48,
+        "round1Ko": 0
+      },
+      "Adept/Planner": {
+        "runsWon": 349,
+        "duelsWon": 4218,
+        "duels": 4664,
+        "firstDuelLost": 28,
+        "moves": 74856,
+        "damage": 575572,
+        "rivalBiggest": 145,
+        "wardSaves": 66,
+        "round1Ko": 0
+      },
+      "Archmage/Fumbler": {
+        "runsWon": 2,
+        "duelsWon": 1030,
+        "duels": 2028,
+        "firstDuelLost": 280,
+        "moves": 50905,
+        "damage": 89559,
+        "rivalBiggest": 108,
+        "wardSaves": 39,
+        "round1Ko": 0
+      },
+      "Archmage/Casual": {
+        "runsWon": 26,
+        "duelsWon": 2209,
+        "duels": 3175,
+        "firstDuelLost": 88,
+        "moves": 69529,
+        "damage": 236332,
+        "rivalBiggest": 122,
+        "wardSaves": 82,
+        "round1Ko": 0
+      },
+      "Archmage/Greedy": {
+        "runsWon": 117,
+        "duelsWon": 3033,
+        "duels": 3871,
+        "firstDuelLost": 27,
+        "moves": 78967,
+        "damage": 378752,
+        "rivalBiggest": 144,
+        "wardSaves": 72,
+        "round1Ko": 0
+      },
+      "Archmage/Planner": {
+        "runsWon": 185,
+        "duelsWon": 3417,
+        "duels": 4158,
+        "firstDuelLost": 27,
+        "moves": 78860,
+        "damage": 438682,
+        "rivalBiggest": 142,
+        "wardSaves": 73,
+        "round1Ko": 0
+      },
+      "Legend/Fumbler": {
+        "runsWon": 0,
+        "duelsWon": 150,
+        "duels": 650,
+        "firstDuelLost": 367,
+        "moves": 16280,
+        "damage": 17142,
+        "rivalBiggest": 79,
+        "wardSaves": 21,
+        "round1Ko": 0
+      },
+      "Legend/Casual": {
+        "runsWon": 0,
+        "duelsWon": 409,
+        "duels": 909,
+        "firstDuelLost": 218,
+        "moves": 20442,
+        "damage": 35096,
+        "rivalBiggest": 88,
+        "wardSaves": 23,
+        "round1Ko": 0
+      },
+      "Legend/Greedy": {
+        "runsWon": 4,
+        "duelsWon": 698,
+        "duels": 1194,
+        "firstDuelLost": 169,
+        "moves": 27102,
+        "damage": 73233,
+        "rivalBiggest": 96,
+        "wardSaves": 38,
+        "round1Ko": 0
+      },
+      "Legend/Planner": {
+        "runsWon": 20,
+        "duelsWon": 1058,
+        "duels": 1538,
+        "firstDuelLost": 100,
+        "moves": 32994,
+        "damage": 119947,
+        "rivalBiggest": 123,
+        "wardSaves": 32,
+        "round1Ko": 0
+      }
+    },
+    "fuzz": {
+      "runs": 10000,
+      "duels": 47428,
+      "moves": 1283401,
+      "spells": 15007,
+      "boardResets": 11082,
+      "saveRoundTrips": 325144,
+      "runsCleared": 1137,
+      "wardSaves": 622,
+      "failures": 0
+    }
+  }
+}
