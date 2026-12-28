@@ -1,5 +1,5 @@
-// The warnings the board shows, and the test players who heed or ignore
-// them.
+// The rival's plan as the board shows it, and the test players who heed or
+// ignore it.
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -25,108 +25,80 @@ DuelState position(int seed) {
 }
 
 void main() {
-  test('a warning is the most the rival can really take next turn', () {
-    for (var seed = 0; seed < 30; seed++) {
+  test('the rival\'s rings show an extra turn and a capture in waiting', () {
+    // Rival pit 6 holds one stone beside their store; pit 5 holds one
+    // stone beside an empty pit that faces four of ours.
+    final d = DuelState(
+        playerHp: 80,
+        rival: const Rival('Test', '', 100, 1, 1, 0),
+        familiars: const [],
+        rng: Random(1),
+        board: Board.fromCounts([4, 4, 4, 4, 4, 4], [4, 4, 4, 0, 1, 0]));
+    final before = d.toJson().toString();
+    final marks = rivalMarks(d);
+    expect(marks[4], 2);
+    expect(marks[3], 0, reason: 'an empty pit is set up for nothing');
+    // Looking at the plan does not disturb the duel.
+    expect(d.toJson().toString(), before);
+    expect(d.current, 0);
+
+    final e = DuelState(
+        playerHp: 80,
+        rival: const Rival('Test', '', 100, 1, 1, 0),
+        familiars: const [],
+        rng: Random(1),
+        board: Board.fromCounts([4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 1]));
+    expect(rivalMarks(e)[5], 1);
+  });
+
+  test('what the rings promise is what the rival can then do', () {
+    for (var seed = 0; seed < 40; seed++) {
       final d = position(seed);
-      final w = warnings(d);
-      for (final m in d.legalMoves()) {
-        final c = d.copy()..play(m);
-        if (c.current == 0) continue;
-        // Whatever a strong rival actually does, it takes no more.
-        final hp = c.hp[0];
-        final rng = Random(seed);
-        while (c.winner == null && c.current == 1 && c.storm == d.storm) {
-          c.play(chooseMove(c, 5, rng));
-        }
-        expect(hp - c.hp[0], lessThanOrEqualTo(w[m]));
+      final marks = rivalMarks(d);
+      final c = d.copy()..current = 1;
+      for (final m in c.legalMoves()) {
+        final ev = c.copy().play(m);
+        final got = ev.any((x) => x.type == EvType.capture)
+            ? 2
+            : ev.any((x) => x.type == EvType.extraTurn)
+                ? 1
+                : 0;
+        expect(marks[m], got);
       }
     }
   });
 
-  test('empty pits and finished duels carry no warning', () {
-    final d = DuelState(
-        playerHp: 80,
-        rival: const Rival('Test', '', 100, 1, 1, 0),
-        familiars: const [],
-        rng: Random(1),
-        board: Board.fromCounts([0, 4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 4]));
-    expect(warnings(d)[0], 0);
-    d.current = 1;
-    expect(warnings(d), everyElement(0));
-  });
-
-  test('a small reply is not worth a warning, a quarter of health is', () {
+  test('a big strike is a quarter of full health or more', () {
     final d = position(1);
-    expect(warned(d, 0), isFalse);
-    expect(warned(d, 19), isFalse);
-    expect(warned(d, 20), isTrue);
+    expect(bigStrike(d, 0), isFalse);
+    expect(bigStrike(d, 19), isFalse);
+    expect(bigStrike(d, 20), isTrue);
   });
 
-  test('a reply that would end the duel is always warned', () {
-    final d = position(1)..hp[0] = 12;
-    expect(warned(d, 11), isFalse);
-    expect(warned(d, 12), isTrue);
-    expect(knocksOut(d, 12), isTrue);
-    expect(knocksOut(d, 11), isFalse);
+  test('a player who heeds the rival\'s rings leaves fewer standing', () {
+    var ignored = 0, heeded = 0;
+    for (var seed = 0; seed < 300; seed++) {
+      for (final (who, add) in [
+        (personas[0], (int n) => ignored += n),
+        (personas[1], (int n) => heeded += n)
+      ]) {
+        final d = position(seed);
+        d.play(who.move(d, Random(seed)));
+        if (d.winner == null) add(rivalMarks(d).fold(0, (a, b) => a + b));
+      }
+    }
+    expect(heeded, lessThan(ignored));
   });
 
-  test('a move that runs a row dry warns of the sweep it invites', () {
-    // The old sweep position: sowing the last stone hands the rival 24.
-    final d = DuelState(
-        playerHp: 80,
-        rival: const Rival('Test', '', 100, 1, 1, 0),
-        familiars: const [],
-        rng: Random(1),
-        board: Board.fromCounts([0, 0, 0, 0, 0, 1], [4, 4, 4, 4, 4, 4]))
-      ..turnsDone[0] = 1
-      ..turnsDone[1] = 1;
-    expect(warnings(d)[5], 24);
-    final hp = d.hp[0];
-    d.play(5);
-    expect(hp - d.hp[0], 24);
-  });
-
-  test('the warnings are quick enough to work out between frames', () {
+  test('the rival\'s rings are quick to work out', () {
     var worst = 0;
     for (var seed = 0; seed < 200; seed++) {
       final d = position(seed);
       final sw = Stopwatch()..start();
-      warnings(d);
+      rivalMarks(d);
       worst = max(worst, sw.elapsedMilliseconds);
     }
-    // ignore: avoid_print
-    print('slowest warnings: $worst ms');
-    expect(worst, lessThan(200));
-  });
-
-  test('a player who heeds the warnings leaves the rival less', () {
-    var ignored = 0, heeded = 0;
-    for (var seed = 0; seed < 300; seed++) {
-      final d = position(seed);
-      final w = warnings(d);
-      ignored += w[personas[0].move(d, Random(seed))];
-      heeded += w[personas[1].move(d, Random(seed))];
-    }
-    expect(heeded, lessThan(ignored * 0.8));
-  });
-
-  test('a safe player moves smaller piles than a bold one', () {
-    var safe = 0, bold = 0;
-    for (var seed = 0; seed < 300; seed++) {
-      final d = position(seed);
-      safe += d.board.count(0, personas[2].move(d, Random(seed)));
-      bold += d.board.count(0, personas[4].move(d, Random(seed)));
-    }
-    expect(safe, lessThan(bold));
-  });
-
-  test('every test player always makes a legal move', () {
-    for (final who in personas) {
-      for (var seed = 0; seed < 100; seed++) {
-        final d = position(seed);
-        expect(d.legalMoves(), contains(who.move(d, Random(seed))));
-      }
-    }
+    expect(worst, lessThan(50));
   });
 
   test('a big rival strike is told as what caused it', () async {

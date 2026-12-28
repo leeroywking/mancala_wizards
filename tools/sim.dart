@@ -275,7 +275,7 @@ const personaRuns = 250;
 
 /// The release gate. Plays 10,000 whole runs with fixed seeds (every
 /// difficulty against four kinds of player), 4,500 runs by casual people
-/// of different instincts who heed or ignore the board's warnings, and
+/// of different instincts who heed or ignore the rings on the rival's pits, and
 /// 10,000 fuzzed runs that check the rules after every action. Seeds are fixed, so the same code
 /// always gives the same numbers: any difference from the committed
 /// baseline is a real change in how the game plays. Fails on a broken rule,
@@ -325,7 +325,7 @@ Future<bool> verify(bool update) async {
     }
   }
   // The same casual player with a safe, a bold and no instinct about pile
-  // size, ignoring the warnings and heeding them. What the warning is worth
+  // size, ignoring the rival's rings and heeding them. What the rings are worth
   // to each is the gap between the two.
   print('\nCasual people, $personaRuns runs per cell: run won, duels won, '
       'lost duels with a rival strike of half your health');
@@ -357,12 +357,12 @@ Future<bool> verify(bool update) async {
           '  ${pct(all.hammeredLost / max(1, lost))}');
     }
   }
-  // The warning has to be worth heeding, whatever the player's instinct.
+  // The rings have to be worth heeding, whatever the player's instinct.
   for (final d in personaTiers) {
     final n = difficulties[d].name;
     for (final t in ['plain', 'safe', 'bold']) {
       if (rate['$n/$t, heeds']! < rate['$n/$t, ignores']!) {
-        problems.add('$n: heeding the warnings hurts a $t player');
+        problems.add('$n: heeding the rings on the rival hurts a $t player');
       }
     }
   }
@@ -397,8 +397,7 @@ Future<bool> verify(bool update) async {
   }
   print('\nFuzzed runs: ${fuzz.runs} runs, ${fuzz.duels} duels, '
       '${fuzz.moves} moves, ${fuzz.casts} spells, ${fuzz.resets} board '
-      'resets, ${fuzz.saveChecks} save round trips, ${fuzz.warnChecks} '
-      'warnings checked, ${fuzz.cleared} runs '
+      'resets, ${fuzz.saveChecks} save round trips, ${fuzz.cleared} runs '
       'cleared, ward stepped in ${fuzz.wardSaves} times');
   for (final f in fuzz.failures.take(10)) {
     problems.add('fuzz: $f');
@@ -423,7 +422,6 @@ Future<bool> verify(bool update) async {
       'spells': fuzz.casts,
       'boardResets': fuzz.resets,
       'saveRoundTrips': fuzz.saveChecks,
-      'warningsChecked': fuzz.warnChecks,
       'runsCleared': fuzz.cleared,
       'wardSaves': fuzz.wardSaves,
       'failures': fuzz.failures.length,

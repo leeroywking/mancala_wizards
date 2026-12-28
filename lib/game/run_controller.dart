@@ -526,7 +526,7 @@ class RunController extends ChangeNotifier {
   String _strikeBanner(DuelEvent e) {
     final d = duel;
     final plain = '${rival.name} strikes: ${e.text}';
-    if (d == null || e.text.contains('ward') || !warned(d, e.amount)) {
+    if (d == null || e.text.contains('ward') || !bigStrike(d, e.amount)) {
       return plain;
     }
     final why = [

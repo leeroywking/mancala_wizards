@@ -32,7 +32,7 @@ When either row runs dry, both wizards sweep the stones left on their own row in
 
 A violet double ring marks a pit that earns an extra turn. A red ring marks a capture.
 
-A red badge beside one of your pits is a warning: it shows how hard your rival could strike back if you sow that pit. Another pit may leave them less.
+Your rival's pits wear the same rings. They show what your rival is set up to do next, so look for a move that spoils it.
 
 A run is nine duels across three lands: Russetwood, Lanternmire and Cloudstair. Every third duel is a boss who bends a rule. A coin toss decides who moves first, and each board is laid out a little differently.
 

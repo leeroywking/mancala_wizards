@@ -106,65 +106,50 @@ int chooseMove(DuelState s, int level, Random rng) {
   return best;
 }
 
-/// The most health the rival could take from the player with the rest of
-/// its turn, extra turns included, if it is the rival's move. It stops at
-/// a board reset: the next board has not been dealt yet.
-int threat(DuelState s, [int depth = 12]) {
-  if (s.winner != null || s.current != 1) return 0;
-  var best = 0;
-  for (final m in s.legalMoves()) {
-    final c = s.copy();
-    final hp = c.hp[0];
-    c.play(m);
-    var d = hp - c.hp[0];
-    if (c.winner == null && c.current == 1 && c.storm == s.storm && depth > 0) {
-      d += threat(c, depth - 1);
-    }
-    best = max(best, d);
-  }
-  return best;
+/// What the rival is set up to do as the board stands, pit by pit: 1 if
+/// sowing it would earn them an extra turn, 2 if it would capture, else 0.
+/// The board rings these pits the way it rings the player's own, so the
+/// player can see the plan and look for a way to spoil it.
+List<int> rivalMarks(DuelState d) {
+  if (d.winner != null) return List.filled(Board.pitsPerSide, 0);
+  return [
+    for (var i = 0; i < Board.pitsPerSide; i++)
+      if (d.board.count(1, i) == 0)
+        0
+      else
+        () {
+          final c = d.copy()
+            ..current = 1
+            ..chain = 0
+            ..bank = 0
+            ..turnBonus = 0;
+          final ev = c.play(i);
+          if (ev.any((e) => e.type == EvType.capture)) return 2;
+          if (ev.any((e) => e.type == EvType.extraTurn)) return 1;
+          return 0;
+        }()
+  ];
 }
 
-/// For each of the player's pits, the most health it could cost before
-/// the player moves again: anything lost during the move itself (a sweep)
-/// plus the hardest the rival could strike back. 0 for an empty pit. This
-/// is the number the board shows as a warning.
-List<int> warnings(DuelState d) => [
-      for (var i = 0; i < Board.pitsPerSide; i++)
-        if (d.winner != null || d.current != 0 || d.board.count(0, i) == 0)
-          0
-        else
-          () {
-            final c = d.copy();
-            final hp = c.hp[0];
-            c.play(i);
-            final lost = max(0, hp - c.hp[0]);
-            return c.storm == d.storm ? lost + threat(c) : lost;
-          }()
-    ];
+/// How much of the rival's plan is left standing: captures weigh double.
+int _standing(DuelState d) => rivalMarks(d).fold(0, (a, b) => a + b);
 
-/// A warning is shown once the reply could take this share of full health.
-const warnShare = 0.25;
+/// A strike of this share of full health counts as a big one.
+const bigShare = 0.25;
 
-/// Whether a reply of [threat] would put the player out of the duel.
-bool knocksOut(DuelState d, int threat) => threat > 0 && threat >= d.hp[0];
-
-/// Whether a reply of [threat] is worth a warning: a quarter of full
-/// health, or everything the player has left.
-bool warned(DuelState d, int threat) =>
-    threat > 0 &&
-    (threat >= (d.maxHp[0] * warnShare).ceil() || knocksOut(d, threat));
+bool bigStrike(DuelState d, int damage) =>
+    damage > 0 && damage >= (d.maxHp[0] * bigShare).ceil();
 
 /// Instinct about pile size, before any learning. Moving a big pile feels
 /// bold and a small one feels safe; neither is true of the rules.
 enum Temper { none, safe, bold }
 
 /// A model of a casual person, for testing what the board teaches. They
-/// follow the rings (an extra turn, else a capture), slip one move in five,
-/// and where the rings leave a choice open their [temper] usually settles
-/// it by pile size. If they [heeds] the warnings, they will not make a
-/// warned move while another is on offer: they switch to the smallest
-/// warning.
+/// follow the rings on their own pits (an extra turn, else a capture), slip
+/// one move in five, and where the rings leave a choice open their [temper]
+/// usually settles it by pile size. If they [heeds] the rings on the
+/// rival's pits, then unless their move earns an extra turn they look for
+/// the move that leaves the fewest of those rings standing.
 class Persona {
   final String name;
   final Temper temper;
@@ -199,14 +184,25 @@ class Persona {
     final moves = d.legalMoves();
     if (rng.nextDouble() < slip) return moves[rng.nextInt(moves.length)];
     final usual = _usual(d, moves, rng);
-    if (!heeds) return usual;
-    final w = warnings(d);
-    if (!warned(d, w[usual])) return usual;
-    return moves.reduce((a, b) => w[a] <= w[b] ? a : b);
+    if (!heeds || _standing(d) == 0) return usual;
+    final left = <int, int>{};
+    for (final m in moves) {
+      final c = d.copy()..play(m);
+      // An extra turn keeps the move: nothing to spoil yet.
+      if (m == usual && c.current == 0 && c.winner == null) return usual;
+      left[m] = c.winner != null || c.storm != d.storm ? 0 : _standing(c);
+    }
+    final least = left.values.reduce(min);
+    if (left[usual] == least) return usual;
+    final best = [
+      for (final m in moves)
+        if (left[m] == least) m
+    ];
+    return best[rng.nextInt(best.length)];
   }
 }
 
-/// Casual players by instinct, each ignoring and heeding the warnings.
+/// Casual players by instinct, each ignoring and heeding the rival's rings.
 const personas = <Persona>[
   Persona('plain, ignores', Temper.none, false),
   Persona('plain, heeds', Temper.none, true),
