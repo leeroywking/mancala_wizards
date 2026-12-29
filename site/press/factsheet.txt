@@ -14,6 +14,7 @@ Suitable for:     All ages. No violence, no chat, no data collected
 Licence:          Open source, MIT
 Website:          https://leeroywking.github.io/mancala_wizards/
 Trailer:          https://youtu.be/-fASHGnfAO0
+YouTube:          https://www.youtube.com/@MancalaWizards
 Source:           https://github.com/leeroywking/mancala_wizards
 Contact:          https://github.com/leeroywking/mancala_wizards/issues
 

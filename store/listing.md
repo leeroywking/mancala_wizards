@@ -54,6 +54,7 @@ Board, Abstract strategy, Single player, Offline, Stylized
 ## Contact
 
 Website: https://leeroywking.github.io/mancala_wizards/
+YouTube: https://www.youtube.com/@MancalaWizards
 Email: (your public support address; Play shows it on the listing)
 
 ## Privacy policy URL
