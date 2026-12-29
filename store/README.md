@@ -88,9 +88,10 @@ A 53 second gameplay trailer, filmed from the game itself by
 `mancala-wizards-trailer.mp4`. Its music is made for the trailer; the game
 has none. Play does not take a video file: upload it to
 YouTube and paste the link into Main store listing > Graphics > Preview
-video. On YouTube the video must be public or unlisted, embeddable, not
-age-restricted, with ads turned off, and not a Short. The store only
-autoplays about the first 30 seconds.
+video. Google's help says the video must be embeddable and not a Short or
+a live video. Third-party guides add: public or unlisted, not
+age-restricted, ads turned off, and that the store autoplays only about
+the first 30 seconds. Confirm those in the console.
 
 ## Not done yet
 

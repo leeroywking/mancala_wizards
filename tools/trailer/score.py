@@ -74,11 +74,12 @@ def pad(freqs, sec):
     return y * env / len(freqs)
 
 
-def hz(semis):  # semitones above D3
-    return 146.83 * 2 ** (semis / 12)
+def hz(semis):  # semitones above C3
+    return 130.81 * 2 ** (semis / 12)
 
 
-# D major, four bars round: D, Bm, G, A. Eight plucks to the bar.
+# C major, to sit with the game's sowing notes (C major pentatonic).
+# Four bars round: C, Am, F, G. Eight plucks to the bar.
 BEAT = 60 / 92
 BAR = 4 * BEAT
 chords = [
@@ -109,7 +110,7 @@ while start + bar * BAR < title - 0.2:
     put(tine(hz(notes[0]), 2.4, 0.9), at, 0.16)
     bar += 1
 
-# Home on the title: a rolled D chord left to ring.
+# Home on the title: a rolled C chord left to ring.
 for k, n in enumerate([0, 12, 16, 19, 24, 28, 31, 36]):
     put(tine(hz(n), 4.5, 1.6), title + 0.25 + k * 0.09, 0.13,
         (k - 3.5) / 9)
