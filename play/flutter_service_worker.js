@@ -3,7 +3,7 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"main.dart.js": "898062311630aac36ecd3cebdfecaa91",
+const RESOURCES = {"main.dart.js": "f592ce7dd446371a917004d4dde51596",
 "assets/AssetManifest.json": "c133c568ca0ea9005fda1f8fd1e11e8d",
 "assets/assets/art/intro_seat.jpg": "91a557054ede80386b4d8312be11af25",
 "assets/assets/art/intro_home.jpg": "6e8f71d5b64faebbc2e74ed767cc8db3",
@@ -110,7 +110,7 @@ const RESOURCES = {"main.dart.js": "898062311630aac36ecd3cebdfecaa91",
 "version.json": "eeedeca87dc2bc6863d6694943a0370d",
 "index.html": "65b2e2f7636d4fdc7ce410119db4575e",
 "/": "65b2e2f7636d4fdc7ce410119db4575e",
-"flutter_bootstrap.js": "236447cf9314cf08a720b1a9e03593f1",
+"flutter_bootstrap.js": "73ce126b8f2660bf3a27392b8d9dd014",
 "favicon.png": "14e792d6d52c0363fc0aacd300b64182",
 "flutter.js": "4b2350e14c6650ba82871f60906437ea",
 "manifest.json": "528bc32a5d9a2d1dbdeb4754826455cc",
