@@ -53,17 +53,19 @@ Board, Abstract strategy, Single player, Offline, Stylized
 
 ## Contact
 
-Website: https://github.com/leeroywking/mancala_wizards
+Website: https://leeroywking.github.io/mancala_wizards/
 Email: (your public support address; Play shows it on the listing)
 
 ## Privacy policy URL
 
-https://github.com/leeroywking/mancala_wizards/blob/main/PRIVACY.md
+https://leeroywking.github.io/mancala_wizards/privacy.html
 
 ## Graphics in this folder
 
 - `icon-512.png`: app icon, 512 x 512
 - `feature-1024x500.png`: feature graphic
 - `screenshots/`: eight phone screenshots, 1920 x 1080, taken from the app
-- Preview video: `mancala-wizards-trailer.mp4` on the GitHub release; upload it
-  to YouTube and give Play the link (see `README.md`)
+- Preview video: https://youtu.be/-fASHGnfAO0 (paste into Main store listing >
+  Graphics > Preview video)
+- `profile-800.png` and `youtube-banner-2560x1440.jpg`: channel and social
+  profile picture and banner

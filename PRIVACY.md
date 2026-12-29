@@ -1,6 +1,6 @@
 # Mancala Wizards privacy policy
 
-Last updated: 27 December 2026
+Last updated: 29 December 2026
 
 Mancala Wizards does not collect, store, send or share any personal
 information.
@@ -13,6 +13,12 @@ information.
 - Your game progress and your sound and vibration settings are saved only
   on your own device. Uninstalling the app or clearing its data removes
   them.
+
+The website and the browser version of the game have no advertising, no
+analytics, no trackers and no cookies of their own. The browser version
+keeps your progress in your browser's storage on your own device. The site
+is hosted on GitHub Pages; like any web host, GitHub receives your IP
+address when you load a page and may keep it in its logs.
 
 Because nothing is collected, there is nothing to delete, export or sell.
 This applies to players of every age.

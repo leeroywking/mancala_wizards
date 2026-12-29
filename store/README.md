@@ -27,7 +27,8 @@ in the console, because Google changes them.
   from Play.
 - **Listing text and graphics**: `listing.md`, `icon-512.png`,
   `feature-1024x500.png`, `screenshots/`.
-- **Privacy policy**: `PRIVACY.md` at the top of the repository.
+- **Privacy policy**: `PRIVACY.md`, published at
+  https://leeroywking.github.io/mancala_wizards/privacy.html
 - **Adaptive launcher icon**, game category in the manifest, and drawing
   into the camera-cutout area.
 - **16 KB memory pages.** Play requires this for apps targeting Android 15
@@ -100,3 +101,14 @@ the first 30 seconds. Confirm those in the console.
   Play the build you upload on a real phone once before the closed test.
 - No tablet or Chromebook screenshots. They are optional.
 - No pre-launch report yet; Play produces one on the first upload.
+
+## Website and press kit
+
+The site at https://leeroywking.github.io/mancala_wizards/ has a landing
+page, a press kit (`press.html`, with a zip of the graphics), the privacy
+policy (`privacy.html`) and the browser build of the game under `play/`.
+Its pages are in `site/`. `tools/site/build.sh` puts the site together in
+`build/site`; publishing is a push of that folder to the `gh-pages`
+branch. `tools/site/media.py` remakes the pictures from the game's art.
+The pages use relative links, so a move to a domain of its own only needs
+`BASE=/ tools/site/build.sh`.
