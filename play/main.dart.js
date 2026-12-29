@@ -21759,7 +21759,7 @@ A.aaw.prototype={
 $1(a){var s=A.d6().b
 if(s==null)s=null
 else{s=s.canvasKitBaseUrl
-if(s==null)s=null}return(s==null?"https://www.gstatic.com/flutter-canvaskit/82bd5b7209295a5b7ff8cae0df96e7870171e3a5/":s)+a},
+if(s==null)s=null}return(s==null?"canvaskit/":s)+a},
 $S:83}
 A.Bj.prototype={
 b8(){B.c.T(this.a.a.save())},
