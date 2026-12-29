@@ -1,0 +1,19 @@
+# Each wizard as the player sees them. A title says what the
+# wizard is: a kind of person ("the Tinkerer"), not a verb or a
+# thing ("the Tinker"). See test/copy_test.dart.
+Bram the Bog Hermit
+Brindle the Apprentice
+Brindle the Star Pupil
+Fern the Forager
+Garrick the Tinkerer
+Grimsby the Fenstone Warden
+Grimsby the Stone Warden
+Morwen the Hedge-witch
+Nyx the Dream-eater
+Odalys the Star-reader
+Pip the Pond-witch
+Quillon the Archmage
+Sedge the Eel-charmer
+Sigrun the Frost-singer
+Thistle the Trickster
+Vesper the Pale Countess

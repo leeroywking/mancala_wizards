@@ -201,7 +201,7 @@ const regulars = <Sheet>[
   Sheet('Pip', 'the Pond-witch', 4, 1),
   Sheet('Bram', 'the Bog Hermit', 8, 1),
   Sheet('Sedge', 'the Eel-charmer', 13, 1),
-  Sheet('Garrick', 'the Tinker', 5, 2),
+  Sheet('Garrick', 'the Tinkerer', 5, 2),
   Sheet('Odalys', 'the Star-reader', 6, 2),
   Sheet('Sigrun', 'the Frost-singer', 14, 2),
 ];
@@ -222,7 +222,7 @@ const finalBoss =
 const regularsV1 = <Sheet>[
   Sheet('Brindle', 'the Apprentice', 0, 0),
   Sheet('Pip', 'the Pond-witch', 4, 0),
-  Sheet('Garrick', 'the Tinker', 5, 0),
+  Sheet('Garrick', 'the Tinkerer', 5, 0),
   Sheet('Odalys', 'the Star-reader', 6, 0),
   Sheet('Thistle', 'the Trickster', 7, 0),
   Sheet('Bram', 'the Bog Hermit', 8, 0),
