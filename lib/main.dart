@@ -87,7 +87,7 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
 Size stageSize(Size window) {
   const phoneHeight = 440.0;
   final height = window.height < phoneHeight ? window.height : phoneHeight;
-  final shape = (window.width / window.height).clamp(16 / 10, 19.5 / 9);
+  final shape = (window.width / window.height).clamp(16 / 9, 19.5 / 9);
   return Size(height * shape, height);
 }
 
