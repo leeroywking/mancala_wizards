@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -56,6 +57,17 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
           scaffoldBackgroundColor: Pal.paper,
           colorScheme: ColorScheme.fromSeed(seedColor: Pal.gold),
         ),
+        // A browser cannot be turned for the player the way the app is.
+        builder: (context, child) {
+          final size = MediaQuery.sizeOf(context);
+          if (!kIsWeb || size.width >= size.height) return child!;
+          return Paper(
+            child: Center(
+              child: Text('Turn your phone sideways to play.',
+                  textAlign: TextAlign.center, style: ink(22, title: true)),
+            ),
+          );
+        },
         home: Scaffold(
           body: _opening
               ? OpeningScene(

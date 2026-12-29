@@ -15,6 +15,9 @@ class Lesson {
       {this.special = const {}});
 }
 
+/// The lesson that introduces the rival's rings (index into [lessons]).
+const ringsLesson = 4;
+
 const tutor = Rival('Hazel', 'your teacher', 100, 1, 0, 3);
 const practiceTutor = Rival('Hazel', 'your teacher', 30, 1, 0, 3);
 
@@ -76,6 +79,17 @@ const lessons = <Lesson>[
           'mult = 24. Gold-flecked stones pay a coin when you store them.',
     ],
     special: {5: StoneKind.star, 4: StoneKind.ember},
+  ),
+  Lesson(
+    'My pits wear rings too. They show what I am set up to do next: the '
+    'red one would capture your big pile. Tap the glowing pit to move it.',
+    [4, 4, 5, 4, 4, 4],
+    [4, 4, 1, 0, 4, 4],
+    [2],
+    [
+      'My ring is gone: nothing is left there for me to take. Before each '
+          'move, look at my rings and see whether you can spoil one.',
+    ],
   ),
   Lesson(
     'Last rule. When either row runs dry, both wizards sweep their '

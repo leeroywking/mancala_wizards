@@ -1,0 +1,65 @@
+# Builds the iPhone app on a macOS runner. Runs only when started by hand
+# (Actions tab > iOS build > Run workflow), never on push.
+#
+# Without signing secrets it produces an unsigned .ipa, which proves the
+# app compiles but cannot be installed by ordinary testers. With the
+# secrets below set, it signs the build and uploads it to TestFlight.
+#
+#   ASC_KEY_ID, ASC_ISSUER_ID   App Store Connect API key (role: App Manager)
+#   ASC_KEY_P8                  the key file's contents
+#   APPLE_TEAM_ID               ten-character team id
+#
+# Not yet run: nothing in ios/ has been compiled on a Mac.
+name: iOS build
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.27.4
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Package unsigned
+        if: env.ASC_KEY_ID == ''
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr mancala-wizards-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        if: env.ASC_KEY_ID == ''
+        with:
+          name: mancala-wizards-unsigned-ipa
+          path: mancala-wizards-unsigned.ipa
+      - name: Sign and upload to TestFlight
+        if: env.ASC_KEY_ID != ''
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          KEY=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY"
+                -authenticationKeyID "$ASC_KEY_ID"
+                -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" \
+            -c "Add :teamID string $APPLE_TEAM_ID" \
+            -c "Add :signingStyle string automatic" export.plist
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
+            -configuration Release -archivePath build/Runner.xcarchive \
+            "${AUTH[@]}" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic archive
+          xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
+            -exportOptionsPlist export.plist -exportPath build/ipa "${AUTH[@]}"
+          xcrun altool --upload-app -f build/ipa/*.ipa -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"

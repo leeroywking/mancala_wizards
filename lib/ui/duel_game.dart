@@ -863,7 +863,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
         // The rival's plan, in the same rings: what they are set up for.
         if (side == 1 &&
             c.playerCanAct &&
-            !c.inTutorial &&
+            c.showsRivalRings &&
             c.targeting == null) {
           final mark = _marks(v)[i];
           if (mark > 0) _enchant(canvas, pc, i + 6, mark, pulse);
@@ -891,8 +891,11 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     // Numbers and runes go on last so no spell can hide them.
     for (var side = 0; side < 2; side++) {
       final sc = centreOf(Spot.store(side));
-      final lc = Offset(sc.dx + (side == 0 ? -1 : 1) * srx * 1.35,
-          sc.dy + (side == 0 ? 1 : -1) * sry * 0.95);
+      // Past the end of the store, clear of the rings on the nearest pit.
+      final lc = Offset(
+          sc.dx,
+          (sc.dy + (side == 0 ? 1 : -1) * (sry + 10))
+              .clamp(_body.top + 17, _body.bottom - 17));
       wash(canvas, blob(lc, 13, 12, 90 + side), Pal.paper, alpha: 0.92);
       _label(canvas, '${b.stores[side].length}', lc, 15,
           bold: true, scale: _pop(Spot.store(side), b.stores[side].length));

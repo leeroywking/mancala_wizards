@@ -179,6 +179,10 @@ class RunController extends ChangeNotifier {
   bool get inTutorial => lesson != null;
   bool get inLesson => lesson != null && lesson! < lessons.length;
 
+  /// The rival's rings stay off in the tutorial until the lesson that
+  /// explains them, and are on from then: in the practice duel and after.
+  bool get showsRivalRings => !inLesson || lesson! >= ringsLesson;
+
   bool get playerCanAct =>
       phase == Phase.duel && !busy && duel != null && duel!.current == 0;
 

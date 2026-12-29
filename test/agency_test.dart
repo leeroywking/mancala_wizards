@@ -8,6 +8,7 @@ import 'package:mancala_wizards/core/board.dart';
 import 'package:mancala_wizards/core/content.dart';
 import 'package:mancala_wizards/core/duel.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
+import 'package:mancala_wizards/game/tutorial.dart';
 
 /// A mid-duel position against a rival who hits hard, past the first round.
 DuelState position(int seed) {
@@ -126,5 +127,22 @@ void main() {
             b.contains('a capture of')),
         isTrue,
         reason: '$seen');
+  });
+
+  test('the tutorial teaches the rival rings with a move that clears one',
+      () async {
+    final c = RunController(rng: Random(1), speed: 0);
+    c.startTutorial();
+    expect(c.showsRivalRings, false);
+    while (c.lesson! < ringsLesson) {
+      c.nextLesson();
+    }
+    expect(c.showsRivalRings, true);
+    expect(rivalMarks(c.duel!), [0, 0, 2, 0, 0, 0]);
+    await c.tapPit(0, lessons[ringsLesson].taps.single);
+    expect(c.lessonDone, true);
+    expect(rivalMarks(c.duel!), [0, 0, 0, 0, 0, 0]);
+    c.nextLesson();
+    expect(c.showsRivalRings, true);
   });
 }

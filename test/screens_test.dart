@@ -191,6 +191,9 @@ void main() {
         case 3:
           expect(d.hp[1], 100 - 24);
         case 4:
+          expect(d.hp[1], 100 - 1);
+          expect(rivalMarks(d), everyElement(0));
+        case 5:
           expect(d.hp[1], 100 - 2);
           expect(d.hp[0], playerMaxHp - 5);
           expect(d.storm, 1);
