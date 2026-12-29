@@ -19,5 +19,3 @@ Contact:          https://github.com/leeroywking/mancala_wizards/issues
 
 Everything in this kit is free to use in articles, videos and streams
 about Mancala Wizards.
-
-Pictures were made with the open-licence AI image model Qwen-Image.
