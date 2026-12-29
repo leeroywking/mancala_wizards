@@ -16,7 +16,9 @@ information.
 
 The website and the browser version of the game have no advertising, no
 analytics, no trackers and no cookies of their own. The browser version
-keeps your progress in your browser's storage on your own device. The site
+keeps your progress in your browser's storage on your own device. When it
+starts, it downloads one font file (Roboto) from Google Fonts, so Google
+receives your IP address for that request. The site
 is hosted on GitHub Pages; like any web host, GitHub receives your IP
 address when you load a page and may keep it in its logs.
 

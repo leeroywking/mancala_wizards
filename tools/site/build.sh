@@ -10,7 +10,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 BASE="${BASE:-/mancala_wizards/}"
 
-flutter build web --release --base-href "${BASE}play/"
+# --no-web-resources-cdn keeps the rendering engine on this site instead of
+# fetching it from a Google server.
+flutter build web --release --no-web-resources-cdn --base-href "${BASE}play/"
 
 rm -rf build/site
 mkdir -p build/site
