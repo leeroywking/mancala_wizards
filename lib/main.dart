@@ -57,17 +57,7 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
           scaffoldBackgroundColor: Pal.paper,
           colorScheme: ColorScheme.fromSeed(seedColor: Pal.gold),
         ),
-        // A browser cannot be turned for the player the way the app is.
-        builder: (context, child) {
-          final size = MediaQuery.sizeOf(context);
-          if (!kIsWeb || size.width >= size.height) return child!;
-          return Paper(
-            child: Center(
-              child: Text('Turn your phone sideways to play.',
-                  textAlign: TextAlign.center, style: ink(22, title: true)),
-            ),
-          );
-        },
+        builder: (context, child) => kIsWeb ? BrowserStage(child!) : child!,
         home: Scaffold(
           body: _opening
               ? OpeningScene(
@@ -89,6 +79,54 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
                 ),
         ),
       );
+}
+
+/// The size the game is laid out at inside a browser window of [window]:
+/// a phone held sideways. The picture is then scaled to fit the window, so a
+/// big monitor shows a bigger phone screen, not a stretched layout.
+Size stageSize(Size window) {
+  const phoneHeight = 440.0;
+  final height = window.height < phoneHeight ? window.height : phoneHeight;
+  final shape = (window.width / window.height).clamp(16 / 10, 19.5 / 9);
+  return Size(height * shape, height);
+}
+
+/// Frames the game for a browser, which has no fixed screen shape and
+/// cannot be turned for the player the way the app is.
+class BrowserStage extends StatelessWidget {
+  const BrowserStage(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final query = MediaQuery.of(context);
+    final window = query.size;
+    if (window.width < window.height) {
+      return Paper(
+        child: Center(
+          child: Text('Turn your phone sideways to play.',
+              textAlign: TextAlign.center, style: ink(22, title: true)),
+        ),
+      );
+    }
+    final stage = stageSize(window);
+    return ColoredBox(
+      color: Pal.paperDark,
+      child: SizedBox.expand(
+        child: FittedBox(
+          child: SizedBox.fromSize(
+            size: stage,
+            child: ClipRect(
+              child: MediaQuery(
+                data: query.copyWith(size: stage),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Keeps the run in progress in the platform's app preferences.
