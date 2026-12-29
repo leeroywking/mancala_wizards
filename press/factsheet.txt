@@ -1,0 +1,23 @@
+MANCALA WIZARDS: FACT SHEET
+
+Title:            Mancala Wizards
+One line:         A cozy storybook mancala adventure. Outplay wizards,
+                  chain turns, cast big.
+Genre:            Board game with roguelike runs; single player
+Platforms:        Android (in testing, available as an APK) and a
+                  browser version
+Price:            Free. No ads, no purchases, no accounts
+Current version:  0.10.2
+A full journey:   Nine duels across three lands
+Language:         English
+Suitable for:     All ages. No violence, no chat, no data collected
+Licence:          Open source, MIT
+Website:          https://leeroywking.github.io/mancala_wizards/
+Trailer:          https://youtu.be/-fASHGnfAO0
+Source:           https://github.com/leeroywking/mancala_wizards
+Contact:          https://github.com/leeroywking/mancala_wizards/issues
+
+Everything in this kit is free to use in articles, videos and streams
+about Mancala Wizards.
+
+Pictures were made with the open-licence AI image model Qwen-Image.
