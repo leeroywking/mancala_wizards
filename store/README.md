@@ -81,9 +81,21 @@ in the console, because Google changes them.
    applying for production. Start this early; it is the slow part.
 7. Apply for production access, then promote the release.
 
+## Preview video
+
+A 53 second gameplay trailer, filmed from the game itself by
+`tools/trailer/`, is attached to the GitHub release as
+`mancala-wizards-trailer.mp4`. Its music is made for the trailer; the game
+has none. Play does not take a video file: upload it to
+YouTube and paste the link into Main store listing > Graphics > Preview
+video. On YouTube the video must be public or unlisted, embeddable, not
+age-restricted, with ads turned off, and not a Short. The store only
+autoplays about the first 30 seconds.
+
 ## Not done yet
 
-- It has only been run on emulators, and nobody has heard the sound.
-  Play it on a real phone before the closed test.
+- It has been played on a real phone through most versions, but the
+  release checks (install, old saves, new features) run on emulators.
+  Play the build you upload on a real phone once before the closed test.
 - No tablet or Chromebook screenshots. They are optional.
 - No pre-launch report yet; Play produces one on the first upload.

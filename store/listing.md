@@ -64,4 +64,6 @@ https://github.com/leeroywking/mancala_wizards/blob/main/PRIVACY.md
 
 - `icon-512.png`: app icon, 512 x 512
 - `feature-1024x500.png`: feature graphic
-- `screenshots/`: seven phone screenshots, 1920 x 1080, taken from the app
+- `screenshots/`: eight phone screenshots, 1920 x 1080, taken from the app
+- Preview video: `mancala-wizards-trailer.mp4` on the GitHub release; upload it
+  to YouTube and give Play the link (see `README.md`)
