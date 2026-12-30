@@ -512,61 +512,69 @@ Future<void> showOptions(BuildContext context) {
           constraints: const BoxConstraints(maxWidth: 520),
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: WashCard(
-              color: Pal.paper,
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-              child: ListenableBuilder(
-                listenable: access,
-                builder: (ctx, _) => SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('Options', style: ink(26, title: true)),
-                      Wrap(
-                        spacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          row(
-                              'Text',
-                              access.largeText ? 'large' : 'normal',
-                              () => access.largeText = !access.largeText,
-                              const Key('optText')),
-                          row(
-                              'Font',
-                              access.plainFont ? 'plain' : 'storybook',
-                              () => access.plainFont = !access.plainFont,
-                              const Key('optFont')),
-                          row(
-                              'Speed',
-                              Access.paceNames[access.speed],
-                              () => access.speed =
-                                  (access.speed + 1) % Access.paces.length,
-                              const Key('optSpeed')),
-                          row(
-                              'Confirm moves',
-                              access.confirmMoves ? 'on' : 'off',
-                              () => access.confirmMoves = !access.confirmMoves,
-                              const Key('optConfirm')),
-                          row(
-                              'Reduce motion',
-                              switch (access.reduceMotion) {
-                                null => 'system',
-                                true => 'on',
-                                false => 'off',
-                              },
-                              () => access.reduceMotion =
-                                      switch (access.reduceMotion) {
-                                    null => true,
-                                    true => false,
-                                    false => null,
-                                  },
-                              const Key('optMotion')),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      InkButton('Close',
-                          color: Pal.sky, onTap: () => Navigator.of(ctx).pop()),
-                    ],
+            // Solid paper behind the wash, so nothing shows through the
+            // panel's own words.
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                  color: Pal.paper, borderRadius: BorderRadius.circular(18)),
+              child: WashCard(
+                color: Pal.paper,
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                child: ListenableBuilder(
+                  listenable: access,
+                  builder: (ctx, _) => SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Options', style: ink(26, title: true)),
+                        Wrap(
+                          spacing: 10,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            row(
+                                'Text',
+                                access.largeText ? 'large' : 'normal',
+                                () => access.largeText = !access.largeText,
+                                const Key('optText')),
+                            row(
+                                'Font',
+                                access.plainFont ? 'plain' : 'storybook',
+                                () => access.plainFont = !access.plainFont,
+                                const Key('optFont')),
+                            row(
+                                'Speed',
+                                Access.paceNames[access.speed],
+                                () => access.speed =
+                                    (access.speed + 1) % Access.paces.length,
+                                const Key('optSpeed')),
+                            row(
+                                'Confirm moves',
+                                access.confirmMoves ? 'on' : 'off',
+                                () =>
+                                    access.confirmMoves = !access.confirmMoves,
+                                const Key('optConfirm')),
+                            row(
+                                'Reduce motion',
+                                switch (access.reduceMotion) {
+                                  null => 'system',
+                                  true => 'on',
+                                  false => 'off',
+                                },
+                                () => access.reduceMotion =
+                                        switch (access.reduceMotion) {
+                                      null => true,
+                                      true => false,
+                                      false => null,
+                                    },
+                                const Key('optMotion')),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        InkButton('Close',
+                            color: Pal.sky,
+                            onTap: () => Navigator.of(ctx).pop()),
+                      ],
+                    ),
                   ),
                 ),
               ),
