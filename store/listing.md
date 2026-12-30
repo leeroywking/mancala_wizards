@@ -35,7 +35,7 @@ A STORY THAT KEEPS GOING
 • Rewatch the story so far from the title screen
 
 COZY BY DESIGN
-• Hand-painted watercolour storybook look
+• A watercolour storybook look
 • Gentle sounds and soft vibration, each with its own switch
 • Nobody gets hurt: beaten wizards tip their hats and point the way
 • No ads, no purchases, no accounts, and it works fully offline
