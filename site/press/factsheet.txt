@@ -7,7 +7,7 @@ Genre:            Board game with roguelike runs; single player
 Platforms:        Android (in testing, available as an APK) and a
                   browser version
 Price:            Free. No ads, no purchases, no accounts
-Current version:  0.11.0
+Current version:  0.11.1
 A full journey:   Nine duels across three lands
 Language:         English
 Suitable for:     All ages. No violence, no chat, no data collected
