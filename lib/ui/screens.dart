@@ -62,69 +62,79 @@ class TitleScreen extends StatelessWidget {
             ),
             Expanded(
               flex: 3,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Mancala Wizards',
-                      style: ink(52, height: 1, title: true)),
-                  const SizedBox(height: 6),
-                  Text(errandFor(c.difficulty).tagline,
-                      key: const Key('tagline'), style: ink(18, italic: true)),
-                  const SizedBox(height: 22),
-                  if (c.hasSave) ...[
-                    InkButton('Continue your run',
-                        fontSize: 21, onTap: c.continueRun),
-                    if (c.savedCaption != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6, top: 2),
-                        child:
-                            Text(c.savedCaption!, style: ink(13, italic: true)),
-                      ),
-                    const SizedBox(height: 10),
-                  ],
-                  Row(children: [
-                    InkButton(c.hasSave ? 'New run' : 'Begin a run',
-                        fontSize: c.hasSave ? 17 : 21,
-                        color: c.hasSave ? Pal.sky : Pal.gold,
-                        onTap: () => startRun(context, c)),
-                    const SizedBox(width: 14),
-                    InkButton('Tutorial',
-                        color: Pal.teal, onTap: c.startTutorial),
-                    const SizedBox(width: 14),
-                    InkButton('Rules',
-                        color: Pal.sky,
-                        onTap: () => showInfo(context,
-                            icon: const SizedBox.shrink(),
-                            name: 'Rules',
-                            maxWidth: 620,
-                            text: _rules.trim())),
-                  ]),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 10, runSpacing: 6, children: [
-                    InkButton('Story',
-                        key: const Key('story'),
-                        color: const Color(0xFFCFC3EC),
-                        fontSize: 14,
-                        onTap: () => showStory(context, c)),
-                    const FeelToggles(),
-                    if (c.canChooseTier) ...[
-                      InkButton(
-                          'Errand: ${errandFor(c.difficulty).name}'
-                          '${c.difficulty < firstTier ? ' (gentle)' : ''}',
-                          key: const Key('tier'),
-                          color: Pal.paperDark,
-                          fontSize: 14,
-                          onTap: c.cycleTier),
+              // Scrolls when large text makes it taller than the screen.
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Mancala Wizards',
+                          style: ink(52, height: 1, title: true)),
+                      const SizedBox(height: 6),
+                      Text(errandFor(c.difficulty).tagline,
+                          key: const Key('tagline'),
+                          style: ink(18, italic: true)),
+                      const SizedBox(height: 22),
+                      if (c.hasSave) ...[
+                        InkButton('Continue your run',
+                            fontSize: 21, onTap: c.continueRun),
+                        if (c.savedCaption != null)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6, top: 2),
+                            child: Text(c.savedCaption!,
+                                style: ink(13, italic: true)),
+                          ),
+                        const SizedBox(height: 10),
+                      ],
+                      Wrap(
+                          spacing: 14,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            InkButton(c.hasSave ? 'New run' : 'Begin a run',
+                                fontSize: c.hasSave ? 17 : 21,
+                                color: c.hasSave ? Pal.sky : Pal.gold,
+                                onTap: () => startRun(context, c)),
+                            InkButton('Tutorial',
+                                color: Pal.teal, onTap: c.startTutorial),
+                            InkButton('Rules',
+                                color: Pal.sky,
+                                onTap: () => showInfo(context,
+                                    icon: const SizedBox.shrink(),
+                                    name: 'Rules',
+                                    maxWidth: 620,
+                                    text: _rules.trim())),
+                          ]),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 10, runSpacing: 8, children: [
+                        InkButton('Story',
+                            key: const Key('story'),
+                            color: const Color(0xFFCFC3EC),
+                            fontSize: 14,
+                            onTap: () => showStory(context, c)),
+                        const FeelToggles(),
+                        const OptionsButton(),
+                        if (c.canChooseTier) ...[
+                          InkButton(
+                              'Errand: ${errandFor(c.difficulty).name}'
+                              '${c.difficulty < firstTier ? ' (gentle)' : ''}',
+                              key: const Key('tier'),
+                              color: Pal.paperDark,
+                              fontSize: 14,
+                              onTap: c.cycleTier),
+                        ],
+                      ]),
+                      if (c.canChooseTier)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, left: 4),
+                          child: Text(difficulties[c.difficulty].blurb,
+                              style: ink(13, italic: true)),
+                        ),
                     ],
-                  ]),
-                  if (c.canChooseTier)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4, left: 4),
-                      child: Text(difficulties[c.difficulty].blurb,
-                          style: ink(13, italic: true)),
-                    ),
-                ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -138,9 +148,13 @@ class _OfferCard extends StatelessWidget {
       required this.name,
       required this.text,
       required this.button,
+      required this.says,
       required this.onTap});
   final Widget icon;
   final String name, text, button;
+
+  /// What a screen reader calls the button, such as "Buy Bog Toad, 6 gold".
+  final String says;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Padding(
@@ -151,21 +165,82 @@ class _OfferCard extends StatelessWidget {
             children: [
               icon,
               Text(name,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: ink(16, height: 1.05)),
+                  textAlign: TextAlign.center, style: ink(16, height: 1.05)),
               const SizedBox(height: 2),
+              // Long text at a large size scrolls; it is never cut off.
               Expanded(
-                child: Text(text,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.fade,
-                    style: ink(13, height: 1.15)),
+                child: SingleChildScrollView(
+                  child: Text(text,
+                      textAlign: TextAlign.center,
+                      style: ink(13, height: 1.15)),
+                ),
               ),
-              InkButton(button, fontSize: 15, onTap: onTap),
+              const SizedBox(height: 2),
+              InkButton(button, fontSize: 15, says: says, onTap: onTap),
             ],
           ),
         ),
       );
+}
+
+/// Offer cards side by side, each wide enough for the longest word in its
+/// name. When large text means they no longer all fit, the row scrolls
+/// sideways instead of squeezing the words apart.
+class _CardRow extends StatefulWidget {
+  const _CardRow({required this.names, required this.children});
+  final List<String> names;
+
+  /// One `Expanded` per card, as a plain row would take them.
+  final List<Widget> children;
+  @override
+  State<_CardRow> createState() => _CardRowState();
+}
+
+class _CardRowState extends State<_CardRow> {
+  final _scroll = ScrollController();
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    var widest = 0.0;
+    for (final word in widget.names.expand((n) => n.split(' '))) {
+      final tp = TextPainter(
+          text: TextSpan(text: word, style: ink(16, height: 1.05)),
+          textScaler: scaler,
+          textDirection: TextDirection.ltr)
+        ..layout();
+      if (tp.width > widest) widest = tp.width;
+      tp.dispose();
+    }
+    // The card's own padding and border on both sides of the name.
+    final least = widest + 28;
+    return LayoutBuilder(builder: (context, box) {
+      final each = box.maxWidth / widget.children.length;
+      if (each >= least) {
+        return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: widget.children);
+      }
+      return Scrollbar(
+        controller: _scroll,
+        thumbVisibility: true,
+        child: ListView(
+          key: const Key('cardScroll'),
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final w in widget.children)
+              SizedBox(width: least, child: (w as Expanded).child),
+          ],
+        ),
+      );
+    });
+  }
 }
 
 class _SoldCard extends StatelessWidget {
@@ -198,6 +273,7 @@ class PickScreen extends StatelessWidget {
                           name: familiarOf(f).name,
                           text: familiarOf(f).text,
                           button: 'Choose',
+                          says: 'Choose ${familiarOf(f).name}',
                           onTap: () => c.pickFamiliar(f),
                         ),
                       ),
@@ -227,6 +303,7 @@ class _DuelScreenState extends State<DuelScreen> {
     final v = c.view!;
     final rival = c.rival;
     final yourTurn = v.current == 0;
+    final big = MediaQuery.textScalerOf(context).scale(1) > 1.05;
     return Paper(
       child: Stack(
         children: [
@@ -236,9 +313,9 @@ class _DuelScreenState extends State<DuelScreen> {
               if (c.inLesson)
                 _LessonBar(c)
               else
-                // Rival bar.
+                // Rival bar. Large text gets a taller bar, not smaller words.
                 SizedBox(
-                  height: 60,
+                  height: big ? 76 : 60,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Row(
@@ -275,9 +352,10 @@ class _DuelScreenState extends State<DuelScreen> {
                                               : rival.twists
                                                   .map((t) => twistName[t])
                                                   .join(' · '),
-                                          maxLines: 1,
+                                          maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: ink(13, italic: true)),
+                                          style: ink(13,
+                                              italic: true, height: 1.05)),
                                     ],
                                   ),
                                 ),
@@ -287,7 +365,8 @@ class _DuelScreenState extends State<DuelScreen> {
                         ),
                         const SizedBox(width: 10),
                         SizedBox(
-                            width: 130, child: DrainHpBar(v.hp[1], d.maxHp[1])),
+                            width: big ? 104 : 130,
+                            child: DrainHpBar(v.hp[1], d.maxHp[1])),
                         const SizedBox(width: 6),
                         MultPop(yourTurn
                             ? d.baseMult[1] +
@@ -301,7 +380,7 @@ class _DuelScreenState extends State<DuelScreen> {
                         Expanded(
                           child: Text(
                             c.banner,
-                            maxLines: 2,
+                            maxLines: big ? 3 : 2,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: ink(15,
@@ -514,6 +593,9 @@ class ShopScreen extends StatelessWidget {
                       child: InkButton(
                         c.run.runes[i] == null ? '${i + 1}' : '${i + 1}*',
                         key: ValueKey('carve$i'),
+                        says: c.run.runes[i] == null
+                            ? 'Pit ${i + 1}'
+                            : 'Pit ${i + 1}, replacing its rune',
                         color: c.run.runes[i] == null ? Pal.gold : Pal.sky,
                         onTap: () {
                           Navigator.of(ctx).pop();
@@ -538,6 +620,19 @@ class ShopScreen extends StatelessWidget {
     final run = c.run;
     final shop = run.shop!;
     final next = run.rivalAt(run.rivalIndex + 1);
+    final stallButtons = <Widget>[
+      InkButton('Tonic +$tonicHp health (${run.tonicPrice})',
+          key: const Key('tonic'),
+          fontSize: 15,
+          color: Pal.blood,
+          onTap:
+              run.canBuyTonic ? () => c.shopAction((r) => r.buyTonic()) : null),
+      GoldTag(run.gold),
+      InkButton('Reroll (${shop.rerollCost})',
+          fontSize: 15,
+          color: Pal.sky,
+          onTap: run.canReroll ? () => c.shopAction((r) => r.reroll()) : null),
+    ];
     return Paper(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
@@ -548,39 +643,53 @@ class ShopScreen extends StatelessWidget {
               flex: 5,
               child: Column(
                 children: [
-                  Row(
-                    children: [
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
+                  // One line where there is room. At large text, or on a
+                  // narrow phone, it wraps to two sooner than shrink the
+                  // heading.
+                  if (MediaQuery.textScalerOf(context).scale(1) > 1.05 ||
+                      MediaQuery.sizeOf(context).width < 700)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
                           child: Text('The Wandering Stall',
                               style: ink(26, title: true)),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      InkButton('Tonic +$tonicHp health (${run.tonicPrice})',
-                          key: const Key('tonic'),
-                          fontSize: 15,
-                          color: Pal.blood,
-                          onTap: run.canBuyTonic
-                              ? () => c.shopAction((r) => r.buyTonic())
-                              : null),
-                      const SizedBox(width: 8),
-                      GoldTag(run.gold),
-                      const SizedBox(width: 8),
-                      InkButton('Reroll (${shop.rerollCost})',
-                          fontSize: 15,
-                          color: Pal.sky,
-                          onTap: run.canReroll
-                              ? () => c.shopAction((r) => r.reroll())
-                              : null),
-                    ],
-                  ),
+                        ...stallButtons,
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text('The Wandering Stall',
+                                style: ink(26, title: true)),
+                          ),
+                        ),
+                        for (final b in stallButtons) ...[
+                          const SizedBox(width: 8),
+                          b,
+                        ],
+                      ],
+                    ),
                   Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: _CardRow(
+                      names: [
+                        for (final f in shop.familiarOffers)
+                          f == null ? '' : familiarOf(f).name,
+                        shop.runeOffer == null
+                            ? ''
+                            : runeOf(shop.runeOffer!).name,
+                        for (final sp in shop.spellOffers)
+                          sp == null ? '' : spellOf(sp).name,
+                      ],
                       children: [
                         for (var i = 0; i < shop.familiarOffers.length; i++)
                           Expanded(
@@ -595,6 +704,9 @@ class ShopScreen extends StatelessWidget {
                                         .text,
                                     button:
                                         '${familiarOf(shop.familiarOffers[i]!).price}g',
+                                    says:
+                                        'Buy ${familiarOf(shop.familiarOffers[i]!).name}, '
+                                        '${familiarOf(shop.familiarOffers[i]!).price} gold',
                                     onTap: run.canBuyFamiliar(i)
                                         ? () => c
                                             .shopAction((r) => r.buyFamiliar(i))
@@ -609,6 +721,8 @@ class ShopScreen extends StatelessWidget {
                                   name: runeOf(shop.runeOffer!).name,
                                   text: runeOf(shop.runeOffer!).text,
                                   button: '${runeOf(shop.runeOffer!).price}g',
+                                  says: 'Buy ${runeOf(shop.runeOffer!).name}, '
+                                      '${runeOf(shop.runeOffer!).price} gold',
                                   onTap: run.canBuyRune
                                       ? () => _carve(context, c)
                                       : null,
@@ -625,6 +739,9 @@ class ShopScreen extends StatelessWidget {
                                     text: spellOf(shop.spellOffers[i]!).text,
                                     button:
                                         '${spellOf(shop.spellOffers[i]!).price}g',
+                                    says:
+                                        'Buy ${spellOf(shop.spellOffers[i]!).name}, '
+                                        '${spellOf(shop.spellOffers[i]!).price} gold',
                                     onTap: run.canBuySpell(i)
                                         ? () =>
                                             c.shopAction((r) => r.buySpell(i))
@@ -669,7 +786,17 @@ class ShopScreen extends StatelessWidget {
                                             'Sell for ${run.sellValue(f)} gold',
                                         onAction: () => c.shopAction(
                                             (r) => r.sellFamiliar(f))),
-                                    child: FamiliarIcon(f, size: 46),
+                                    child: Semantics(
+                                      button: true,
+                                      label: '${familiarOf(f).name}. '
+                                          'Tap to read about it or sell it.',
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Center(
+                                            child: FamiliarIcon(f, size: 46)),
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),
@@ -735,17 +862,17 @@ class ShopScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
+                    // Side by side, or one over the other when large text
+                    // makes them too wide; never shrunk.
                     Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            InkButton('To the duel', onTap: c.nextDuel),
-                            const SizedBox(width: 8),
-                            _MenuButton(c),
-                          ],
-                        ),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          InkButton('To the duel', onTap: c.nextDuel),
+                          _MenuButton(c),
+                        ],
                       ),
                     ),
                   ],
@@ -982,6 +1109,7 @@ class BoonScreen extends StatelessWidget {
                           name: boonOf(b).name,
                           text: boonOf(b).text,
                           button: 'Take',
+                          says: 'Take ${boonOf(b).name}',
                           onTap: () => c.takeBoon(b),
                         ),
                       ),
@@ -1019,47 +1147,53 @@ class _MenuButton extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 26, vertical: 10),
                           child: SingleChildScrollView(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('Paused', style: ink(26, title: true)),
-                                Text(
-                                    '${difficulties[c.run.difficulty].name} rivals  ·  '
-                                    '${journeyCaption(c.run)}',
-                                    style: ink(14, italic: true)),
-                                const SizedBox(height: 8),
-                                InkButton('Back to the game',
-                                    onTap: () => Navigator.of(ctx).pop()),
-                                const SizedBox(height: 6),
-                                InkButton('Save and quit to title',
-                                    key: const Key('saveQuit'),
-                                    color: Pal.sky,
-                                    fontSize: 15, onTap: () {
-                                  Navigator.of(ctx).pop();
-                                  c.toTitle();
-                                }),
-                                const SizedBox(height: 6),
-                                InkButton(
-                                    sure
-                                        ? 'Really give up? Tap again'
-                                        : 'Give up this run',
-                                    key: const Key('giveUp'),
-                                    color: Pal.blood,
-                                    fontSize: 15, onTap: () {
-                                  if (!sure) {
-                                    setState(() => sure = true);
-                                    return;
-                                  }
-                                  Navigator.of(ctx).pop();
-                                  c.abandon();
-                                }),
-                                const SizedBox(height: 6),
-                                const FeelToggles(),
-                                const SizedBox(height: 4),
-                                Text(
-                                    'A duel in progress restarts when you return.',
-                                    style: ink(12, italic: true)),
-                              ],
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 300),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Paused', style: ink(26, title: true)),
+                                  Text(
+                                      '${difficulties[c.run.difficulty].name} rivals  ·  '
+                                      '${journeyCaption(c.run)}',
+                                      textAlign: TextAlign.center,
+                                      style: ink(14, italic: true)),
+                                  const SizedBox(height: 8),
+                                  InkButton('Back to the game',
+                                      onTap: () => Navigator.of(ctx).pop()),
+                                  const SizedBox(height: 8),
+                                  InkButton('Save and quit to title',
+                                      key: const Key('saveQuit'),
+                                      color: Pal.sky,
+                                      fontSize: 15, onTap: () {
+                                    Navigator.of(ctx).pop();
+                                    c.toTitle();
+                                  }),
+                                  const SizedBox(height: 8),
+                                  InkButton(
+                                      sure
+                                          ? 'Really give up? Tap again'
+                                          : 'Give up this run',
+                                      key: const Key('giveUp'),
+                                      color: Pal.blood,
+                                      fontSize: 15, onTap: () {
+                                    if (!sure) {
+                                      setState(() => sure = true);
+                                      return;
+                                    }
+                                    Navigator.of(ctx).pop();
+                                    c.abandon();
+                                  }),
+                                  const SizedBox(height: 8),
+                                  const FeelToggles(),
+                                  const SizedBox(height: 8),
+                                  const OptionsButton(),
+                                  const SizedBox(height: 4),
+                                  Text('Your duel is saved after every move.',
+                                      textAlign: TextAlign.center,
+                                      style: ink(12, italic: true)),
+                                ],
+                              ),
                             ),
                           ),
                         ),

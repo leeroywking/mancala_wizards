@@ -11,6 +11,7 @@ library;
 import 'dart:math';
 import 'dart:ui';
 
+import '../../game/access.dart';
 import '../watercolor.dart';
 import 'juice.dart';
 
@@ -93,6 +94,9 @@ class SpellFx {
   final _lightning = Path();
   double _flashT = 0;
 
+  /// Whether the storm's lightning is flickering right now.
+  bool get flickering => _flashT > 0;
+
   /// How many particles are alive (for tests and tuning).
   int get liveCount => _liveCount;
 
@@ -144,6 +148,8 @@ class SpellFx {
   /// Settle the board [after] seconds from now. A deeper shake is also a
   /// slower and longer one; a shallower one never cuts a deeper one short.
   void _thump(double after, double amp, {double dip = 0}) {
+    // With motion reduced the board stays put; the strike still shows.
+    if (access.still) return;
     if (shakeDepth > amp) return;
     final k = ((amp - 1.2) / 6).clamp(0.0, 1.0);
     _shakeIn = after;
@@ -513,6 +519,8 @@ class SpellFx {
   /// The storm swells: clouds puff up and one soft flicker of lightning.
   void stormGrows() {
     _stormPulse = 1;
+    // The flicker is the one flash in the game, so it is the one left out.
+    if (access.still) return;
     _flashT = 0.3;
     _newBolt = true;
   }
@@ -860,7 +868,7 @@ class SpellFx {
   void _paintLightning(Canvas canvas, int l, double unit) {
     // A flicker every several seconds once the storm has grown twice, and
     // one whenever it grows.
-    if (l >= 2) {
+    if (l >= 2 && !access.still) {
       final cycle = (_time / (8.5 - l)).floor();
       if (cycle != _boltCycle) {
         _boltCycle = cycle;

@@ -1,4 +1,5 @@
 # Every word in the game's text. See test/copy_test.dart.
+about
 acted
 add
 adds
@@ -56,6 +57,7 @@ bring
 bristle
 burn
 but
+buy
 can
 cancel
 cannot
@@ -333,7 +335,6 @@ points
 pond
 power
 practice
-progress
 punish
 pupil
 purse
@@ -357,12 +358,11 @@ red
 reduce
 remember
 replaced
+replacing
 reroll
 reset
-restarts
 restore
 restored
-return
 returned
 right
 ring
@@ -388,6 +388,7 @@ russetwood
 safe
 salamander
 save
+saved
 saw
 says
 scarab

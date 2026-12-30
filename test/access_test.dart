@@ -1,0 +1,370 @@
+// The accessibility behaviour set out in docs/accessibility.md.
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mancala_wizards/core/content.dart';
+import 'package:mancala_wizards/game/access.dart';
+import 'package:mancala_wizards/game/run_controller.dart';
+import 'package:mancala_wizards/main.dart';
+import 'package:mancala_wizards/ui/art.dart';
+import 'package:mancala_wizards/ui/duel_game.dart';
+import 'package:mancala_wizards/ui/fx/juice.dart';
+import 'package:mancala_wizards/ui/fx/spell_fx.dart';
+import 'package:mancala_wizards/ui/widgets.dart';
+
+final outDir = Platform.environment['SHOT_DIR'];
+
+Future<void> loadFonts() async {
+  for (final f in {
+    'IMFeENrm28P': 'Fell',
+    'IMFeENit28P': 'Fell',
+    'PatrickHand-Regular': 'Hand',
+    'AtkinsonHyperlegible-Regular': 'Plain',
+    'AtkinsonHyperlegible-Italic': 'Plain',
+  }.entries) {
+    final data = File('assets/fonts/${f.key}.ttf').readAsBytesSync();
+    await (FontLoader(f.value)
+          ..addFont(Future.value(ByteData.view(data.buffer))))
+        .load();
+  }
+}
+
+/// Starts the app on a phone of [size] dp with the device's text at
+/// [text], and hands back the controller.
+Future<RunController> start(WidgetTester tester,
+    {Size size = const Size(800, 360),
+    double text = 1,
+    bool still = false,
+    int seed = 4}) async {
+  await loadFonts();
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  tester.platformDispatcher.textScaleFactorTestValue = text;
+  if (still) {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+  }
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  addTearDown(access.reset);
+  await tester.runAsync(Art.load);
+  final c = RunController(rng: Random(seed), speed: 0);
+  await tester.pumpWidget(RepaintBoundary(
+      key: const ValueKey('root'), child: MancalaWizardsApp(c)));
+  return c;
+}
+
+Future<void> finish(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 30));
+}
+
+Future<void> shot(WidgetTester tester, String name) async {
+  if (outDir == null) return;
+  await tester.runAsync(() async {
+    final b = tester.renderObject(find.byKey(const ValueKey('root')))
+        as RenderRepaintBoundary;
+    final img = await b.toImage(pixelRatio: 1.5);
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    File('$outDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+}
+
+bool _inView(Element e, Rect r) {
+  var seen = true;
+  e.visitAncestorElements((a) {
+    if (a.widget is Scrollable) {
+      final box = a.renderObject! as RenderBox;
+      final view = MatrixUtils.transformRect(
+          box.getTransformTo(null), Offset.zero & box.size);
+      if (!view.inflate(0.5).contains(r.topLeft) ||
+          !view.inflate(0.5).contains(r.bottomRight)) {
+        seen = false;
+      }
+    }
+    return seen;
+  });
+  return seen;
+}
+
+bool _scrolls(Element e) {
+  var inside = false;
+  e.visitAncestorElements((a) {
+    if (a.widget is Scrollable) inside = true;
+    return !inside;
+  });
+  return inside;
+}
+
+/// Everything wrong with the screen now showing, as readable lines.
+List<String> faults(WidgetTester tester, Size screen) {
+  final out = <String>[];
+  Object? e;
+  while ((e = tester.takeException()) != null) {
+    out.add('layout error: ${e.toString().split('\n').first}');
+  }
+  final area = Offset.zero & screen;
+  // What a screen reader is told is a button, by name.
+  final announced = <String>{};
+  void walk(SemanticsNode n) {
+    if (n.hasFlag(ui.SemanticsFlag.isButton)) announced.add(n.label);
+    n.visitChildren((c) {
+      walk(c);
+      return true;
+    });
+  }
+
+  walk(RendererBinding
+      .instance.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+  final buttons = <(String, Rect, bool)>[];
+  final spoken = <String>{};
+  for (final el in find.byType(InkButton).evaluate()) {
+    final b = el.widget as InkButton;
+    // Buttons under an open dialog cannot be reached, so they do not count.
+    if (ModalRoute.of(el)?.isCurrent == false) continue;
+    final box = el.renderObject! as RenderBox;
+    final r = MatrixUtils.transformRect(
+        box.getTransformTo(null), Offset.zero & box.size);
+    final scrolls = _scrolls(el);
+    // Scrolled out of sight for now: reachable, but not on screen to judge.
+    if (scrolls && !_inView(el, r)) continue;
+    if (r.height < 48 - 0.01 || r.width < 48 - 0.01) {
+      out.add('"${b.label}" is ${r.width.round()} x ${r.height.round()}');
+    }
+    if (!scrolls &&
+        (r.left < -0.5 ||
+            r.top < -0.5 ||
+            r.right > area.right + 0.5 ||
+            r.bottom > area.bottom + 0.5)) {
+      out.add('"${b.label}" is off the screen at $r');
+    }
+    if (b.onTap != null && !spoken.add(b.says ?? b.label)) {
+      out.add('two buttons are both called "${b.says ?? b.label}"');
+    }
+    if (!announced.contains(b.says ?? b.label)) {
+      out.add('"${b.label}" is not announced as a button');
+    }
+    buttons.add((b.label, r, scrolls));
+  }
+  for (var i = 0; i < buttons.length; i++) {
+    for (var j = i + 1; j < buttons.length; j++) {
+      final a = buttons[i].$2, b = buttons[j].$2;
+      final dx = max(a.left, b.left) - min(a.right, b.right);
+      final dy = max(a.top, b.top) - min(a.bottom, b.bottom);
+      if (max(dx, dy) < 8 - 0.01) {
+        out.add('"${buttons[i].$1}" and "${buttons[j].$1}" are '
+            '${max(dx, dy).toStringAsFixed(1)} dp apart');
+      }
+    }
+  }
+  for (final el in find.byType(RichText).evaluate()) {
+    final p = el.renderObject! as RenderParagraph;
+    final text = p.text.toPlainText();
+    if (text.trim().isEmpty || !p.hasSize) continue;
+    final short = text.length > 30 ? '${text.substring(0, 30)}…' : text;
+    if (p.didExceedMaxLines) out.add('"$short" is cut off at its last line');
+    final needs = p.getMaxIntrinsicHeight(p.size.width);
+    if (needs > p.size.height + 1) {
+      out.add('"$short" needs ${needs.round()} dp of height and has '
+          '${p.size.height.round()}');
+    }
+    // Text that runs out past the edge of its card is clipped there.
+    WashCard? card;
+    RenderBox? cardBox;
+    el.visitAncestorElements((a) {
+      if (a.widget is WashCard) {
+        card = a.widget as WashCard;
+        cardBox = a.renderObject as RenderBox?;
+      }
+      return card == null;
+    });
+    if (cardBox != null && !_scrolls(el)) {
+      final at = MatrixUtils.transformRect(
+          p.getTransformTo(null), Offset.zero & p.size);
+      final within = MatrixUtils.transformRect(
+          cardBox!.getTransformTo(null), Offset.zero & cardBox!.size);
+      if (at.left < within.left - 1 || at.right > within.right + 1) {
+        out.add('"$short" runs past the edge of its card');
+      }
+    }
+    for (final w in RegExp(r"[A-Za-z']{4,}").allMatches(text)) {
+      final boxes = p.getBoxesForSelection(
+          TextSelection(baseOffset: w.start, extentOffset: w.end));
+      if (boxes.map((b) => b.top.round()).toSet().length > 1) {
+        out.add('"${w[0]}" is broken across two lines');
+      }
+    }
+  }
+  for (final el in find.byType(FittedBox).evaluate()) {
+    final box = el.renderObject! as RenderBox;
+    RenderBox? child;
+    box.visitChildren((c) => child = c as RenderBox);
+    final c = child;
+    if (c == null || c.size.isEmpty || box.size.isEmpty) continue;
+    final k =
+        min(box.size.width / c.size.width, box.size.height / c.size.height);
+    if (k < 0.85) {
+      final words = <String>[];
+      void gather(Element e) {
+        if (e.widget case final Text t) words.add(t.data ?? '');
+        e.visitChildren(gather);
+      }
+
+      el.visitChildren(gather);
+      if (words.isNotEmpty) {
+        out.add('"${words.first}" is shrunk to ${(k * 100).round()}%');
+      }
+    }
+  }
+  return out;
+}
+
+void main() {
+  test('options survive being saved and restored', () {
+    addTearDown(access.reset);
+    Map<String, Object?>? saved;
+    access.onChange = (j) => saved = j;
+    access
+      ..largeText = true
+      ..plainFont = true
+      ..confirmMoves = true
+      ..speed = 2
+      ..reduceMotion = true;
+    final again = Access()..restore(saved);
+    expect(again.largeText, isTrue);
+    expect(again.plainFont, isTrue);
+    expect(again.confirmMoves, isTrue);
+    expect(again.pace, 1.6);
+    expect(again.still, isTrue);
+    expect(Access().textFactor, 1);
+    expect((Access()..restore({'speed': 99, 'reduceMotion': 'yes'})).pace, 1.6);
+  });
+
+  test('text follows the device up to 130 percent and no further', () {
+    addTearDown(access.reset);
+    access.systemText = 0.85;
+    expect(access.textFactor, 1);
+    access.systemText = 1.15;
+    expect(access.textFactor, 1.15);
+    access.systemText = 2;
+    expect(access.textFactor, Access.maxText);
+    access.systemText = 1;
+    access.largeText = true;
+    expect(access.textFactor, Access.maxText);
+  });
+
+  for (final size in const [Size(640, 360), Size(800, 360)]) {
+    for (final text in const [1.0, 1.3, 2.0]) {
+      for (final plainFont in const [false, true]) {
+        final tag =
+            '${size.width.round()}_${text}_${plainFont ? 'plain' : 'story'}';
+        testWidgets('every screen holds together: $tag', (tester) async {
+          final sem = tester.ensureSemantics();
+          final c = await start(tester, size: size, text: text);
+          access.plainFont = plainFont;
+          await tester.pump();
+          final all = <String>[];
+          Future<void> look(String name) async {
+            await tester.pump(const Duration(milliseconds: 300));
+            // One more frame: a dialog joins the screen reader's tree only
+            // once its opening animation has been seen to finish.
+            await tester.pump(const Duration(milliseconds: 300));
+            await shot(tester, '${tag}_$name');
+            all.addAll(faults(tester, size).map((f) => '$name: $f'));
+          }
+
+          await look('title');
+          await tester.ensureVisible(find.byKey(const Key('options')));
+          await tester.pump();
+          await tester.tap(find.byKey(const Key('options')));
+          await look('options');
+          await tester.tap(find.text('Close'));
+          await tester.pump();
+
+          c.newRun(0);
+          await look('pick');
+          await tester.tap(find.text('Choose').first);
+          await look('intro');
+          c.beginDuel();
+          await look('duel');
+          await tester.tap(find.byKey(const Key('menu')));
+          await look('menu');
+          await tester.tap(find.text('Back to the game'));
+          await tester.pump();
+
+          c.newRun(1);
+          c.run.familiars.add(FamiliarId.owl);
+          c.run.rivalIndex = 2;
+          c.run.boonOffer = [BoonId.vigor, BoonId.focus, BoonId.feather];
+          c.afterWin();
+          await look('boon');
+          await tester.tap(find.text('Take').first);
+          c.run.gold = 30;
+          await look('stall');
+
+          expect(all, isEmpty, reason: all.join('\n'));
+          sem.dispose();
+          await finish(tester);
+        });
+      }
+    }
+  }
+
+  test('with motion reduced the board does not shake or flicker', () {
+    addTearDown(access.reset);
+    SpellFx heavyStrike() => SpellFx()
+      ..resize(800, 240, const Rect.fromLTWH(6, 4, 788, 232))
+      ..strike(const Offset(700, 120), 0, Blow(60, 80, lethal: true))
+      ..stormGrows();
+
+    final lively = heavyStrike();
+    expect(lively.shakeDepth, greaterThan(0));
+    expect(lively.flickering, isTrue);
+
+    access.reduceMotion = true;
+    final still = heavyStrike();
+    expect(still.shakeDepth, 0);
+    expect(still.flickering, isFalse);
+    for (var i = 0; i < 200; i++) {
+      still.update(0.05);
+      expect(still.shake, Offset.zero);
+    }
+
+    // On "system" the device decides; an explicit choice wins over it.
+    access.reduceMotion = null;
+    access.systemStill = true;
+    expect(heavyStrike().shakeDepth, 0);
+    access.reduceMotion = false;
+    expect(heavyStrike().shakeDepth, greaterThan(0));
+  });
+
+  testWidgets('reduce motion follows the device when left on system',
+      (tester) async {
+    await start(tester, still: true);
+    await tester.pump();
+    expect(access.still, isTrue);
+    access.reduceMotion = false;
+    expect(access.still, isFalse);
+    await finish(tester);
+  });
+
+  test('pit counts are drawn larger, and larger again at large text', () {
+    expect(countSize, 17);
+    expect(countSize * Access.maxText, closeTo(22.1, 0.001));
+  });
+
+  testWidgets('a button that cannot be used stays readable', (tester) async {
+    await tester.pumpWidget(const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: InkButton('5g', onTap: null))));
+    final o = tester.widget<Opacity>(find.byType(Opacity));
+    expect(o.opacity, greaterThanOrEqualTo(0.6));
+    expect(tester.getSize(find.byType(InkButton)).height,
+        greaterThanOrEqualTo(48));
+  });
+}

@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dart:convert';
+
+import 'game/access.dart';
 import 'game/feel.dart';
 import 'game/run_controller.dart';
 import 'ui/art.dart';
@@ -29,6 +32,14 @@ Future<void> main() async {
       prefs.setBool('haptics', haptics);
     }
     ..backend = (DeviceFeel()..warmUp());
+  Map<String, Object?>? saved;
+  try {
+    saved = (jsonDecode(prefs.getString('access') ?? 'null') as Map?)
+        ?.cast<String, Object?>();
+  } catch (_) {}
+  access
+    ..restore(saved)
+    ..onChange = (j) => prefs.setString('access', jsonEncode(j));
   runApp(MancalaWizardsApp(RunController(store: PrefsStore(prefs)),
       opening: true));
 }
@@ -49,6 +60,31 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
   RunController get controller => widget.controller;
 
   @override
+  void initState() {
+    super.initState();
+    access.addListener(_optionsChanged);
+  }
+
+  @override
+  void dispose() {
+    access.removeListener(_optionsChanged);
+    super.dispose();
+  }
+
+  /// A new font or text size touches every screen, so all of them are
+  /// built again, including the ones that never change otherwise.
+  void _optionsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    void again(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(again);
+    }
+
+    context.visitChildElements(again);
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Mancala Wizards',
         debugShowCheckedModeBanner: false,
@@ -57,7 +93,19 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
           scaffoldBackgroundColor: Pal.paper,
           colorScheme: ColorScheme.fromSeed(seedColor: Pal.gold),
         ),
-        builder: (context, child) => kIsWeb ? BrowserStage(child!) : child!,
+        // The device's text size is followed only as far as the screens
+        // can hold it, and the player's own options are laid over it.
+        builder: (context, child) {
+          final query = MediaQuery.of(context);
+          access.systemText = query.textScaler.scale(100) / 100;
+          access.systemStill = query.disableAnimations;
+          final sized = MediaQuery(
+            data: query.copyWith(
+                textScaler: TextScaler.linear(access.textFactor)),
+            child: child!,
+          );
+          return kIsWeb ? BrowserStage(sized) : sized;
+        },
         home: Scaffold(
           body: _opening
               ? OpeningScene(

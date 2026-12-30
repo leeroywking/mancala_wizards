@@ -11,6 +11,7 @@ import '../core/ai.dart';
 import '../core/board.dart';
 import '../core/content.dart';
 import '../core/duel.dart';
+import '../game/access.dart';
 import '../game/run_controller.dart';
 import 'art.dart';
 import '../game/feel.dart';
@@ -21,7 +22,12 @@ import 'fx/spell_fx.dart';
 import 'fx/stone_motion.dart';
 import 'watercolor.dart';
 
-const fontFamily = 'Hand';
+/// The board's lettering: the handwriting, or the plain face if asked for.
+String get fontFamily => access.plainFont ? 'Plain' : 'Hand';
+
+/// How big the numbers beside the pits and stores are drawn, before the
+/// player's text size is applied.
+const countSize = 17.0;
 
 /// The Flame scene for a duel: the board, stones, floating numbers, spells.
 class DuelGame extends FlameGame {
@@ -897,15 +903,16 @@ class BoardComponent extends PositionComponent with TapCallbacks {
           (sc.dy + (side == 0 ? 1 : -1) * (sry + 10))
               .clamp(_body.top + 17, _body.bottom - 17));
       wash(canvas, blob(lc, 13, 12, 90 + side), Pal.paper, alpha: 0.92);
-      _label(canvas, '${b.stores[side].length}', lc, 15,
+      _label(canvas, '${b.stores[side].length}', lc, countSize,
           bold: true, scale: _pop(Spot.store(side), b.stores[side].length));
       for (var i = 0; i < Board.pitsPerSide; i++) {
         final pc = centreOf(Spot(side, i));
-        final ly = side == 0 ? pc.dy + _pitR + 9 : pc.dy - _pitR - 9;
+        // Clear of the rings, which reach 10 past the rim.
+        final ly = side == 0 ? pc.dy + _pitR + 12 : pc.dy - _pitR - 12;
         // During a deal the count is of the stones that have arrived.
         final count =
             deal.active ? deal.landedAt(Spot(side, i)) : b.pits[side][i].length;
-        _label(canvas, '$count', Offset(pc.dx, ly), 14,
+        _label(canvas, '$count', Offset(pc.dx, ly), countSize,
             scale: _pop(Spot(side, i), count));
         final rune = side == 0 ? c.duel?.runes[i] : null;
         if (rune != null) {
@@ -1123,7 +1130,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
 
   TextPainter _painter(String text, double size, bool bold, Color? color) =>
       _labels.putIfAbsent(
-          '$text/$size/$color',
+          '$text/$size/$color/$fontFamily',
           () => TextPainter(
                 text: TextSpan(text: text, style: _style(size, bold, color)),
                 textDirection: TextDirection.ltr,
@@ -1131,7 +1138,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
 
   void _label(Canvas canvas, String text, Offset centre, double size,
       {bool bold = false, Color? color, double scale = 1}) {
-    final tp = _painter(text, size, bold, color);
+    final tp = _painter(text, size * access.textFactor, bold, color);
     if (scale == 1) {
       tp.paint(canvas, centre - Offset(tp.width / 2, tp.height / 2));
       return;

@@ -73,6 +73,11 @@ flutter:
         - asset: assets/fonts/IMFeENrm28P.ttf
         - asset: assets/fonts/IMFeENit28P.ttf
           style: italic
+    - family: Plain
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegible-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegible-Italic.ttf
+          style: italic
 
   # To add assets to your application, add an assets section, like this:
   # assets:

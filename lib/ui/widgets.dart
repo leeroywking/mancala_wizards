@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'dart:ui' show PathMetric;
+
+import '../game/access.dart';
 import '../game/feel.dart';
 
 import '../core/content.dart';
@@ -8,6 +11,12 @@ import 'watercolor.dart';
 
 const fell = 'Fell';
 const hand = 'Hand';
+const plain = 'Plain';
+
+/// The family for body text, or for titles: the plain one when the player
+/// has asked for it.
+String fontFor({bool title = false}) =>
+    access.plainFont ? plain : (title ? fell : hand);
 
 TextStyle ink(double size,
         {Color color = Pal.ink,
@@ -15,7 +24,7 @@ TextStyle ink(double size,
         bool title = false,
         double? height}) =>
     TextStyle(
-      fontFamily: title ? fell : hand,
+      fontFamily: fontFor(title: title),
       fontSize: size,
       color: color,
       height: height,
@@ -91,44 +100,79 @@ class InkButton extends StatelessWidget {
       required this.onTap,
       this.color = Pal.gold,
       this.fontSize = 17,
-      this.selected = false});
+      this.selected = false,
+      this.says});
   final String label;
   final VoidCallback? onTap;
   final Color color;
   final double fontSize;
   final bool selected;
 
+  /// What a screen reader calls the button, where the label alone ("5g",
+  /// "Take") would not tell it from its neighbours.
+  final String? says;
+
+  /// The least a button measures, so a thumb can find it.
+  static const minHeight = 48.0, minWidth = 64.0;
+
+  /// How faint a button that cannot be used is drawn.
+  static const offOpacity = 0.6;
+
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap == null
-            ? null
-            : () {
-                feel.play('tap');
-                onTap!();
-              },
-        child: CustomPaint(
-          painter: _Painter((canvas, size) {
-            final p = blob(size.center(Offset.zero), size.width / 2 - 2,
-                size.height / 2 - 2, label.hashCode % 97,
-                wobble: 0.03, points: 14);
-            wash(canvas, p, color, alpha: selected ? 1 : 0.8, edge: 2);
-            inkLine(canvas, p, width: selected ? 2.4 : 1, alpha: 0.7);
-          }, '$label$selected$color'),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1, style: ink(fontSize)),
+    void tap() {
+      feel.play('tap');
+      onTap!();
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      selected: selected ? true : null,
+      label: says ?? label,
+      onTap: enabled ? tap : null,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: enabled ? 1 : offOpacity,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? tap : null,
+          child: CustomPaint(
+            painter: _Painter((canvas, size) {
+              final p = blob(size.center(Offset.zero), size.width / 2 - 2,
+                  size.height / 2 - 2, label.hashCode % 97,
+                  wobble: 0.03, points: 14);
+              wash(canvas, p, color, alpha: selected ? 1 : 0.8, edge: 2);
+              if (enabled) {
+                inkLine(canvas, p, width: selected ? 2.4 : 1, alpha: 0.7);
+              } else {
+                // A broken outline: "not now" without leaning on colour.
+                final line = Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 1.2
+                  ..color = Pal.ink.withValues(alpha: 0.75);
+                for (final PathMetric m in p.computeMetrics()) {
+                  for (var d = 0.0; d < m.length; d += 9) {
+                    canvas.drawPath(m.extractPath(d, d + 5), line);
+                  }
+                }
+              }
+            }, '$label$selected$color$enabled'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                  minHeight: minHeight, minWidth: minWidth),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, maxLines: 1, style: ink(fontSize)),
+                  ),
                 ),
               ),
             ),
@@ -145,7 +189,8 @@ class HpBar extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 20,
+        // Tall enough for its own numbers at any text size.
+        height: MediaQuery.textScalerOf(context).scale(13) * 1.25 + 4,
         child: CustomPaint(
           painter: _Painter((canvas, size) {
             final r = (Offset.zero & size).deflate(1.5);
@@ -435,4 +480,100 @@ class FeelToggles extends StatelessWidget {
               onTap: () => feel.haptics = !feel.haptics),
         ]),
       );
+}
+
+/// Opens the options panel: text, font, speed, confirming moves, motion.
+class OptionsButton extends StatelessWidget {
+  const OptionsButton({super.key});
+  @override
+  Widget build(BuildContext context) => InkButton('Options',
+      key: const Key('options'),
+      color: Pal.paperDark,
+      fontSize: 14,
+      onTap: () => showOptions(context));
+}
+
+Future<void> showOptions(BuildContext context) {
+  Widget row(String name, String value, VoidCallback next, Key key) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: InkButton('$name: $value',
+            key: key,
+            color: Pal.paperDark,
+            fontSize: 15,
+            says: '$name: $value. Tap to change.',
+            onTap: next),
+      );
+  return showDialog<void>(
+    context: context,
+    barrierColor: Pal.ink.withValues(alpha: 0.35),
+    builder: (ctx) => SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: WashCard(
+              color: Pal.paper,
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+              child: ListenableBuilder(
+                listenable: access,
+                builder: (ctx, _) => SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Options', style: ink(26, title: true)),
+                      Wrap(
+                        spacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          row(
+                              'Text',
+                              access.largeText ? 'large' : 'normal',
+                              () => access.largeText = !access.largeText,
+                              const Key('optText')),
+                          row(
+                              'Font',
+                              access.plainFont ? 'plain' : 'storybook',
+                              () => access.plainFont = !access.plainFont,
+                              const Key('optFont')),
+                          row(
+                              'Speed',
+                              Access.paceNames[access.speed],
+                              () => access.speed =
+                                  (access.speed + 1) % Access.paces.length,
+                              const Key('optSpeed')),
+                          row(
+                              'Confirm moves',
+                              access.confirmMoves ? 'on' : 'off',
+                              () => access.confirmMoves = !access.confirmMoves,
+                              const Key('optConfirm')),
+                          row(
+                              'Reduce motion',
+                              switch (access.reduceMotion) {
+                                null => 'system',
+                                true => 'on',
+                                false => 'off',
+                              },
+                              () => access.reduceMotion =
+                                      switch (access.reduceMotion) {
+                                    null => true,
+                                    true => false,
+                                    false => null,
+                                  },
+                              const Key('optMotion')),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      InkButton('Close',
+                          color: Pal.sky, onTap: () => Navigator.of(ctx).pop()),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
