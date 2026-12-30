@@ -381,6 +381,8 @@ class _DuelScreenState extends State<DuelScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(rival.name,
+                                          maxLines: 1,
+                                          softWrap: false,
                                           style: ink(18, height: 1)),
                                       Text(
                                           rival.twists.isEmpty
@@ -401,7 +403,7 @@ class _DuelScreenState extends State<DuelScreen> {
                         ),
                         const SizedBox(width: 10),
                         SizedBox(
-                            width: big ? 104 : 130,
+                            width: big ? 84 : 130,
                             child: DrainHpBar(v.hp[1], d.maxHp[1])),
                         const SizedBox(width: 6),
                         MultPop(yourTurn

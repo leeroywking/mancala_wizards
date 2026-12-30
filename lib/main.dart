@@ -93,19 +93,7 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
           scaffoldBackgroundColor: Pal.paper,
           colorScheme: ColorScheme.fromSeed(seedColor: Pal.gold),
         ),
-        // The device's text size is followed only as far as the screens
-        // can hold it, and the player's own options are laid over it.
-        builder: (context, child) {
-          final query = MediaQuery.of(context);
-          access.systemText = query.textScaler.scale(100) / 100;
-          access.systemStill = query.disableAnimations;
-          final sized = MediaQuery(
-            data: query.copyWith(
-                textScaler: TextScaler.linear(access.textFactor)),
-            child: child!,
-          );
-          return kIsWeb ? BrowserStage(sized) : sized;
-        },
+        builder: (context, child) => frameApp(child!, web: kIsWeb),
         home: Scaffold(
           body: _opening
               ? OpeningScene(
@@ -127,6 +115,32 @@ class _MancalaWizardsAppState extends State<MancalaWizardsApp> {
                 ),
         ),
       );
+}
+
+/// What every screen is wrapped in: the browser's fixed-shape stage where
+/// there is one, and inside it the text size the player is given.
+Widget frameApp(Widget child, {required bool web}) {
+  final sized = TextSized(child);
+  return web ? BrowserStage(sized) : sized;
+}
+
+/// Follows the device's text size only as far as the screens can hold it,
+/// with the player's own options laid over it. It reads the screen it is
+/// given, so inside the browser stage it keeps the stage's size.
+class TextSized extends StatelessWidget {
+  const TextSized(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final query = MediaQuery.of(context);
+    access.systemText = query.textScaler.scale(100) / 100;
+    access.systemStill = query.disableAnimations;
+    return MediaQuery(
+      data: query.copyWith(textScaler: TextScaler.linear(access.textFactor)),
+      child: child,
+    );
+  }
 }
 
 /// The size the game is laid out at inside a browser window of [window]:

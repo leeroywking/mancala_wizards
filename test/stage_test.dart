@@ -11,7 +11,8 @@ void main() {
     // Very wide and nearly square windows are held to a phone's shape.
     expect(stageSize(const Size(3440, 1000)).width / 440,
         closeTo(19.5 / 9, 0.001));
-    expect(stageSize(const Size(1000, 900)).width / 440, closeTo(16 / 9, 0.001));
+    expect(
+        stageSize(const Size(1000, 900)).width / 440, closeTo(16 / 9, 0.001));
 
     // A phone's own browser is left at its real size.
     expect(stageSize(const Size(844, 390)), const Size(844, 390));
@@ -24,7 +25,8 @@ void main() {
     addTearDown(tester.view.reset);
     late Size seen;
     await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => BrowserStage(child!),
+      // The app's own wrapper, as the browser build uses it.
+      builder: (context, child) => frameApp(child!, web: true),
       home: Builder(builder: (context) {
         seen = MediaQuery.sizeOf(context);
         return const SizedBox.expand(key: Key('game'));

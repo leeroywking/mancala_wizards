@@ -286,6 +286,25 @@ void main() {
           await tester.tap(find.byKey(const Key('options')));
           await look('options');
           await tester.tap(find.text('Close'));
+          await tester.pump(const Duration(milliseconds: 300));
+
+          await tester.ensureVisible(find.text('Rules'));
+          await tester.pump();
+          await tester.tap(find.text('Rules'));
+          await look('rules');
+          await tester.tap(find.text('Close'));
+          await tester.pump(const Duration(milliseconds: 300));
+
+          await tester.ensureVisible(find.byKey(const Key('story')));
+          await tester.pump();
+          await tester.tap(find.byKey(const Key('story')));
+          await look('story');
+          await tester.tap(find.text('Back'));
+          await tester.pump(const Duration(milliseconds: 300));
+
+          c.startTutorial();
+          await look('lesson');
+          c.toTitle();
           await tester.pump();
 
           c.newRun(0);
@@ -308,6 +327,33 @@ void main() {
           await tester.tap(find.text('Take').first);
           c.run.gold = 30;
           await look('stall');
+
+          final sell = find.bySemanticsLabel(RegExp('sell it'));
+          await tester.ensureVisible(sell.first);
+          await tester.pump();
+          await tester.tap(sell.first);
+          await look('sell');
+          await tester.tap(find.text('Close'));
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final rune = find.byWidgetPredicate((w) =>
+              w is InkButton &&
+              w.says ==
+                  'Buy ${runeOf(c.run.shop!.runeOffer!).name}, '
+                      '${runeOf(c.run.shop!.runeOffer!).price} gold');
+          await tester.ensureVisible(rune);
+          await tester.pump();
+          await tester.tap(rune);
+          await look('carve');
+          await tester.tap(find.byKey(const ValueKey('carve0')));
+          await tester.pump(const Duration(milliseconds: 300));
+
+          for (final end in [Phase.defeat, Phase.victory]) {
+            c.phase = end;
+            // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+            c.notifyListeners();
+            await look(end.name);
+          }
 
           expect(all, isEmpty, reason: all.join('\n'));
           sem.dispose();
@@ -378,6 +424,91 @@ void main() {
 
   List<int> counts(RunController c) =>
       [for (var i = 0; i < 6; i++) c.duel!.board.count(0, i)];
+
+  testWidgets('real taps still reach the buttons and the pits', (tester) async {
+    final c = await start(tester);
+    await tester.tap(find.text('Tutorial'));
+    await tester.pump();
+    expect(c.inTutorial, isTrue);
+    c.toTitle();
+    await tester.pump();
+
+    c.newRun(0);
+    await tester.pump();
+    await tester.tap(find.text('Choose').first);
+    await tester.pump();
+    c.beginDuel();
+    for (var i = 0; i < 40 && !c.playerCanAct; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    // A finger on the middle of a pit, through the screen-reader layer.
+    final reader = find.byType(BoardReader);
+    final game = tester.widget<BoardReader>(reader).game;
+    final pit = [for (var i = 0; i < 6; i++) i].firstWhere(c.canTap);
+    final before = counts(c);
+    await tester
+        .tapAt(tester.getTopLeft(reader) + game.board.centreOf(Spot(0, pit)));
+    await tester.pump();
+    expect(counts(c), isNot(before), reason: 'the tap did not reach the pit');
+    await finish(tester);
+  });
+
+  testWidgets('options can be changed in the middle of a duel', (tester) async {
+    final c = await toFirstMove(tester);
+    final board = c.duel!.board.toJson().toString();
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.byKey(const Key('options')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('options')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    for (final k in [
+      'optText',
+      'optFont',
+      'optSpeed',
+      'optConfirm',
+      'optMotion'
+    ]) {
+      await tester.ensureVisible(find.byKey(Key(k)));
+      await tester.pump();
+      await tester.tap(find.byKey(Key(k)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull, reason: 'after $k');
+    }
+    expect(access.largeText, isTrue);
+    expect(access.plainFont, isTrue);
+    expect(access.speed, 2);
+    expect(access.confirmMoves, isTrue);
+    expect(access.reduceMotion, isTrue);
+    await tester.tap(find.text('Close'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Options'), findsOneWidget, reason: 'only the button');
+    await tester.ensureVisible(find.text('Back to the game'));
+    await tester.pump();
+    await tester.tap(find.text('Back to the game'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Paused'), findsNothing);
+    expect(c.phase, Phase.duel);
+    expect(c.duel!.board.toJson().toString(), board,
+        reason: 'changing options must not disturb the duel');
+    expect(c.playerCanAct, isTrue);
+    // Choose a ringed pit if there is one, to see the outline over a ring.
+    final game = tester.widget<BoardReader>(find.byType(BoardReader)).game;
+    final open = [for (var i = 0; i < 6; i++) i].where(c.canTap);
+    final pick = open.firstWhere((i) => game.board.ringOn(0, i) > 0,
+        orElse: () => open.first);
+    await c.tapPit(0, pick);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(c.chosenPit, pick);
+    await shot(tester, 'mid_duel_options');
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
 
   test('the speed option scales waits, and leaves instant play alone', () {
     addTearDown(access.reset);

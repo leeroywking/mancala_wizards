@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flame/components.dart' hide Snapshot;
@@ -52,7 +53,9 @@ class DuelGame extends FlameGame {
     final size = isLoaded && board.laidOut ? canvasSize.clone() : null;
     if (size != null && size != _placedAt) {
       _placedAt = size;
-      placed.value++;
+      // Flame can run an update while the widgets are being laid out, when
+      // nothing may be marked for rebuilding; a moment later is soon enough.
+      scheduleMicrotask(() => placed.value++);
     }
   }
 
@@ -1073,11 +1076,11 @@ class BoardComponent extends PositionComponent with TapCallbacks {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3.2
-      ..color = Pal.ink.withValues(alpha: 0.9);
+      ..strokeWidth = 4
+      ..color = Pal.ink.withValues(alpha: 0.95);
     for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 15) {
-        canvas.drawPath(m.extractPath(d, d + 8), line);
+      for (var d = 0.0; d < m.length; d += 17) {
+        canvas.drawPath(m.extractPath(d, d + 10), line);
       }
     }
   }
