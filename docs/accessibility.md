@@ -1,7 +1,8 @@
 # Accessibility: what the game does and how it is tested
 
 This is the specification for the accessibility work that follows the
-review of 29 December 2026. Each item gives the behaviour, the guidance it
+review of 29 December 2026. The first and second tiers are built, in
+version 0.11.0; the third is not. Each item gives the behaviour, the guidance it
 answers, and the test that proves it. The tests are in
 `test/access_test.dart` unless another file is named.
 
@@ -14,14 +15,13 @@ Guidance used:
 
 ## Ground rules
 
-- The rules of the game do not change. Nothing under `lib/core` is edited,
-  and `dart run tools/sim.dart verify` must pass against the existing
-  baseline.
+- The rules of the game do not change. `dart run tools/sim.dart verify`
+  must show no change against the existing baseline.
 - Defaults do not change how the game looks or plays, apart from bigger
   buttons and pit counts. Everything else is an option.
-- Options live in one **Options** panel, opened from the title screen and
-  from the duel Menu. Every option is remembered, like sound and
-  vibration.
+- The new options live in one **Options** panel, opened from the title
+  screen and from the duel Menu, beside the sound and vibration switches
+  that were already there. Every option is remembered.
 - Hints still show intent, not answers: no option may tell the player
   what a move would do beyond what the rings already show.
 
@@ -29,8 +29,6 @@ Guidance used:
 
 | Option | Values | Default |
 |---|---|---|
-| Sound | on, off | on |
-| Vibration | on, off | on |
 | Text | normal, large | normal |
 | Font | storybook, plain | storybook |
 | Speed | slow, normal, fast | normal |
@@ -57,8 +55,11 @@ what was saved has the same values.
 - Test: walk title, familiar pick, intro, duel, boon, stall and the end
   screens at 640 x 360 and 800 x 360, at system text sizes 1.0, 1.3 and
   2.0, in both fonts. Assert: no layout errors; every button lies wholly
-  on screen or inside a scrolling area; no `Text` overflows its lines; no
-  `FittedBox` shrinks a label below 85%.
+  on screen or inside a scrolling area; no text is cut off, runs past its
+  card or has a word broken across lines; nothing is shrunk below 85%.
+- Known cost: on the smallest phones (640 dp wide) the stall's six cards
+  no longer fit side by side with whole words, so that row scrolls
+  sideways and the stall's heading takes two lines.
 
 ### 2. Buttons are at least 48 dp tall
 
@@ -81,9 +82,9 @@ what was saved has the same values.
 
 - Pit and store counts are drawn at 17 dp (were 14 and 15), times the
   text factor.
-- Test: the painter is asked for size 17 at normal text and 22.1 at large
-  text; a duel screenshot at 640 x 360 is checked by eye for collisions
-  with rings and store badges.
+- Test: the count size is 17, and 22.1 at large text; a duel screenshot
+  at 640 x 360 was checked by eye for collisions with rings and store
+  badges.
 
 ### 5. Buttons are announced as buttons
 
@@ -143,8 +144,8 @@ what was saved has the same values.
   outline and the banner reads "Pit 3 chosen. Tap it again to sow." A
   second tap on the same pit sows. A tap on another pit moves the
   selection. The selection shows nothing about what the move would do.
-- It applies in the tutorial too. Spell targeting keeps its own two-step
-  flow.
+- It applies in the tutorial too, where the outline alone marks the
+  choice. Spell targeting keeps its own two-step flow.
 - Answers: motor guidance on accidental input (GAG "Include a cool-down
   period between inputs" is the nearest listed item).
 - Test: with the option on, one tap leaves the board unchanged and sets
@@ -162,7 +163,8 @@ what was saved has the same values.
 ### 11. Number keys in the browser
 
 - With a keyboard, keys 1 to 6 act as a tap on the player's pits 1 to 6,
-  on every platform that has keys.
+  on every platform that has keys. Menus, the stall and the other screens
+  still need a pointer.
 - Answers: GAG "Allow controls to be remapped" is not met; this gives a
   second input method.
 - Test: sending the key "3" during the player's turn sows pit 3.
@@ -179,8 +181,8 @@ what was saved has the same values.
 
 ### 13. Tell players
 
-- Once the options ship, list them on the website and in the store
-  listing (GAG "Provide details of accessibility features").
+- Done for the first two tiers: the website and the store listing each
+  list the options (GAG "Provide details of accessibility features").
 
 ## Not met, and why
 

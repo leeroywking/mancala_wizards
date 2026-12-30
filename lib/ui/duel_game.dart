@@ -1069,7 +1069,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   /// The pit tapped once and waiting for its second tap: a broken ink
   /// line, told from the rings by its dashes, not by a colour.
   void _chosen(Canvas canvas, Offset pc, int i) {
-    final path = blob(pc, _pitR + 15, _pitR + 14, i + 80, wobble: 0.03);
+    final path = blob(pc, _pitR + 7, _pitR + 6, i + 80, wobble: 0.03);
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round

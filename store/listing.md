@@ -41,6 +41,14 @@ COZY BY DESIGN
 • No ads, no purchases, no accounts, and it works fully offline
 • Your progress is saved automatically, so you can stop any time
 
+MADE TO BE PLAYABLE
+• Larger text, and a plain easy-to-read font if you prefer one
+• Slower or faster play, and an option to confirm each move
+• Reduce motion: no board shake, no lightning flicker
+• Screen reader labels on every screen, the board included
+• Never relies on colour alone
+• Every button is thumb-sized, and nothing is on a timer
+
 Mancala Wizards is free and open source.
 
 ## Category
