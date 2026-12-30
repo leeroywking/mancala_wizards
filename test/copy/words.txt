@@ -79,6 +79,7 @@ charmer
 chip
 chips
 choose
+chosen
 claim
 click
 clicks
@@ -366,6 +367,7 @@ restored
 returned
 right
 ring
+ringed
 rings
 rival
 rival's

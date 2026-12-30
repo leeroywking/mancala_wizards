@@ -7,11 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mancala_wizards/core/board.dart';
 import 'package:mancala_wizards/core/content.dart';
 import 'package:mancala_wizards/game/access.dart';
 import 'package:mancala_wizards/game/run_controller.dart';
 import 'package:mancala_wizards/main.dart';
 import 'package:mancala_wizards/ui/art.dart';
+import 'package:mancala_wizards/ui/board_reader.dart';
 import 'package:mancala_wizards/ui/duel_game.dart';
 import 'package:mancala_wizards/ui/fx/juice.dart';
 import 'package:mancala_wizards/ui/fx/spell_fx.dart';
@@ -356,6 +358,175 @@ void main() {
   test('pit counts are drawn larger, and larger again at large text', () {
     expect(countSize, 17);
     expect(countSize * Access.maxText, closeTo(22.1, 0.001));
+  });
+
+  /// Starts a run and stops at the player's first move of the first duel.
+  Future<RunController> toFirstMove(WidgetTester tester) async {
+    final c = await start(tester);
+    c.newRun(0);
+    await tester.pump();
+    await tester.tap(find.text('Choose').first);
+    await tester.pump();
+    c.beginDuel();
+    for (var i = 0; i < 40 && !c.playerCanAct; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(c.playerCanAct, isTrue);
+    await tester.pump(const Duration(milliseconds: 100));
+    return c;
+  }
+
+  List<int> counts(RunController c) =>
+      [for (var i = 0; i < 6; i++) c.duel!.board.count(0, i)];
+
+  test('the speed option scales waits, and leaves instant play alone', () {
+    addTearDown(access.reset);
+    final c = RunController(rng: Random(1));
+    expect(c.waitFor(1000), 1000);
+    access.speed = 2;
+    expect(access.pace, 1.6);
+    expect(c.waitFor(1000), 625);
+    access.speed = 0;
+    expect(c.waitFor(600), 1000);
+    expect(RunController(rng: Random(1), speed: 0).waitFor(1000), 0);
+  });
+
+  testWidgets('with confirm moves on, the first tap only chooses a pit',
+      (tester) async {
+    final c = await toFirstMove(tester);
+    access.confirmMoves = true;
+    final pit = [for (var i = 0; i < 6; i++) i].firstWhere(c.canTap);
+    final before = counts(c);
+    await c.tapPit(0, pit);
+    await tester.pump();
+    expect(counts(c), before, reason: 'the first tap must not sow');
+    expect(c.chosenPit, pit);
+    expect(find.text('Pit ${pit + 1} chosen. Tap it again to sow.'),
+        findsOneWidget);
+
+    // Another pit moves the choice; it still does not sow.
+    final other = [for (var i = 0; i < 6; i++) i]
+        .firstWhere((i) => i != pit && c.canTap(i));
+    await c.tapPit(0, other);
+    expect(counts(c), before);
+    expect(c.chosenPit, other);
+
+    await c.tapPit(0, other);
+    await tester.pump();
+    expect(counts(c), isNot(before), reason: 'the second tap sows');
+    expect(c.chosenPit, isNull);
+    await finish(tester);
+  });
+
+  testWidgets('with confirm moves off, one tap sows', (tester) async {
+    final c = await toFirstMove(tester);
+    final pit = [for (var i = 0; i < 6; i++) i].firstWhere(c.canTap);
+    final before = counts(c);
+    await c.tapPit(0, pit);
+    await tester.pump();
+    expect(counts(c), isNot(before));
+    expect(c.chosenPit, isNull);
+    await finish(tester);
+  });
+
+  testWidgets('the plain font replaces both storybook faces', (tester) async {
+    addTearDown(access.reset);
+    expect(ink(16).fontFamily, 'Hand');
+    expect(ink(16, title: true).fontFamily, 'Fell');
+    expect(fontFamily, 'Hand');
+    access.plainFont = true;
+    expect(ink(16).fontFamily, 'Plain');
+    expect(ink(16, title: true).fontFamily, 'Plain');
+    expect(fontFamily, 'Plain');
+
+    // Changing it on a live screen redraws text that never otherwise changes.
+    access.reset();
+    await start(tester);
+    Text title() => tester.widget<Text>(find.text('Mancala Wizards'));
+    expect(title().style!.fontFamily, 'Fell');
+    access.plainFont = true;
+    await tester.pump();
+    expect(title().style!.fontFamily, 'Plain');
+    await finish(tester);
+  });
+
+  testWidgets('keys 1 to 6 sow the matching pit', (tester) async {
+    final c = await toFirstMove(tester);
+    expect(c.canTap(2), isTrue);
+    final before = counts(c);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3, character: '3');
+    await tester.pump();
+    expect(counts(c), isNot(before));
+    await finish(tester);
+  });
+
+  testWidgets('a turn can be played through the screen reader alone',
+      (tester) async {
+    final sem = tester.ensureSemantics();
+    final said = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(
+        SystemChannels.accessibility, (message) async {
+      final m = message as Map;
+      if (m['type'] == 'announce') {
+        said.add((m['data'] as Map)['message'] as String);
+      }
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockDecodedMessageHandler<dynamic>(
+            SystemChannels.accessibility, null));
+
+    final c = await toFirstMove(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Every pit and store is named, with what a sighted player sees.
+    final game = tester.widget<BoardReader>(find.byType(BoardReader)).game;
+    for (var i = 0; i < 6; i++) {
+      final n = c.duel!.board.count(0, i);
+      final label = pitSaid(c, game, 0, i);
+      expect(label,
+          startsWith('Your pit ${i + 1}. $n ${n == 1 ? 'stone' : 'stones'}'));
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+      expect(find.bySemanticsLabel(pitSaid(c, game, 1, i)), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel(storeSaid(c, 0)), findsOneWidget);
+    expect(find.bySemanticsLabel(storeSaid(c, 1)), findsOneWidget);
+
+    // A ring is spoken exactly where one is drawn, and nowhere else.
+    for (var side = 0; side < 2; side++) {
+      for (var i = 0; i < 6; i++) {
+        final ring = game.board.ringOn(side, i);
+        expect(pitSaid(c, game, side, i).contains('Ringed'), ring > 0);
+      }
+    }
+
+    // Activate a pit the way a screen reader does.
+    final before = counts(c);
+    final pit = [for (var i = 0; i < 6; i++) i].firstWhere(c.canTap);
+    final node =
+        tester.getSemantics(find.bySemanticsLabel(pitSaid(c, game, 0, pit)));
+    expect(node.hasFlag(ui.SemanticsFlag.isButton), isTrue);
+    tester.binding.performSemanticsAction(SemanticsActionEvent(
+        type: SemanticsAction.tap,
+        nodeId: node.id,
+        viewId: tester.view.viewId));
+    await tester.pump();
+    expect(counts(c), isNot(before), reason: 'the pit was sown');
+    expect(find.bySemanticsLabel(pitSaid(c, game, 0, pit)), findsOneWidget);
+
+    // What happened was read out.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(said, isNotEmpty);
+    expect(said.last, c.banner);
+
+    expect(
+        stonesSaid(
+            const [Stone(StoneKind.plain, 0), Stone(StoneKind.ember, 1)]),
+        '2 stones, 1 ember');
+    expect(stonesSaid(const [Stone(StoneKind.star, 0)]), '1 stone, 1 star');
+    sem.dispose();
+    await finish(tester);
   });
 
   testWidgets('a button that cannot be used stays readable', (tester) async {

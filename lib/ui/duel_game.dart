@@ -5,6 +5,7 @@ import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/animation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../core/ai.dart';
@@ -40,6 +41,25 @@ class DuelGame extends FlameGame {
 
   @override
   Color backgroundColor() => const Color(0x00000000);
+
+  /// The whole scene runs on the player's chosen speed: stones, spells
+  /// and floating numbers alike.
+  @override
+  void update(double dt) {
+    super.update(dt * access.pace);
+    // Tell the screen-reader layer once the pits have places, and again
+    // whenever the board is resized.
+    final size = isLoaded && board.laidOut ? canvasSize.clone() : null;
+    if (size != null && size != _placedAt) {
+      _placedAt = size;
+      placed.value++;
+    }
+  }
+
+  Vector2? _placedAt;
+
+  /// Ticks when the pits and stores have (new) places on screen.
+  final placed = ValueNotifier<int>(0);
 
   @override
   Future<void> onLoad() async {
@@ -474,6 +494,19 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   }
 
   double get pitRadius => _pitR;
+
+  /// Whether the board has been given a size yet.
+  bool get laidOut => _body != Rect.zero;
+
+  /// The ring drawn on [side]'s pit [i] right now: 0 none, 1 extra turn,
+  /// 2 capture. The same rule the painting uses.
+  int ringOn(int side, int i) {
+    final v = c.view;
+    if (v == null || !c.playerCanAct || c.targeting != null) return 0;
+    if (side == 0) return c.canTap(i) ? _hints(v)[i] : 0;
+    return c.showsRivalRings ? _marks(v)[i] : 0;
+  }
+
   double get storeRx => _storeW * 0.36;
   double get storeRy => _body.height * 0.36;
 
@@ -866,6 +899,7 @@ class BoardComponent extends PositionComponent with TapCallbacks {
           final on = targeting ? _canTarget(i) : c.canTap(i);
           if (on) _enchant(canvas, pc, i, targeting ? -1 : _hints(v)[i], pulse);
         }
+        if (side == 0 && c.chosenPit == i) _chosen(canvas, pc, i);
         // The rival's plan, in the same rings: what they are set up for.
         if (side == 1 &&
             c.playerCanAct &&
@@ -1032,6 +1066,22 @@ class BoardComponent extends PositionComponent with TapCallbacks {
   /// ring sits on a dark underlay and none of them is gold. [hint] 0: a thin
   /// pale ring. 1: earns an extra turn, a violet double ring with stars
   /// circling. 2: captures, a red ring. -1: a spell target, teal.
+  /// The pit tapped once and waiting for its second tap: a broken ink
+  /// line, told from the rings by its dashes, not by a colour.
+  void _chosen(Canvas canvas, Offset pc, int i) {
+    final path = blob(pc, _pitR + 15, _pitR + 14, i + 80, wobble: 0.03);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 3.2
+      ..color = Pal.ink.withValues(alpha: 0.9);
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 15) {
+        canvas.drawPath(m.extractPath(d, d + 8), line);
+      }
+    }
+  }
+
   void _enchant(Canvas canvas, Offset pc, int i, int hint, double pulse) {
     final col = hint < 0
         ? Pal.teal

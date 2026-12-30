@@ -9,6 +9,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'access.dart';
+
 /// Something that can make a noise and nudge the phone.
 abstract class FeelBackend {
   void play(String name, double volume);
@@ -53,7 +55,7 @@ class Feel extends ChangeNotifier {
     if (after <= 0) {
       b.play(name, volume);
     } else {
-      Timer(Duration(milliseconds: (after * 1000).round()), () {
+      Timer(Duration(milliseconds: (after * 1000 / access.pace).round()), () {
         if (_sound) b.play(name, volume);
       });
     }
@@ -65,7 +67,7 @@ class Feel extends ChangeNotifier {
     if (after <= 0) {
       b.buzz(strength);
     } else {
-      Timer(Duration(milliseconds: (after * 1000).round()), () {
+      Timer(Duration(milliseconds: (after * 1000 / access.pace).round()), () {
         if (_haptics) b.buzz(strength);
       });
     }

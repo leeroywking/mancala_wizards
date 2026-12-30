@@ -9,6 +9,7 @@ import '../core/board.dart';
 import '../core/content.dart';
 import '../core/duel.dart';
 import '../core/run.dart';
+import 'access.dart';
 import 'feel.dart';
 import 'tutorial.dart';
 
@@ -82,6 +83,10 @@ class RunController extends ChangeNotifier {
   List<FamiliarId> picks = const [];
   bool busy = false;
   int? targeting; // index into run.spellBook
+
+  /// With "Confirm moves" on: the pit tapped once and waiting for its
+  /// second tap. It says nothing about what the move would do.
+  int? chosenPit;
   String banner = '';
   int bannerSide = 0;
   int lastReward = 0;
@@ -284,6 +289,7 @@ class RunController extends ChangeNotifier {
     duel = d;
     view = d.snap();
     targeting = null;
+    chosenPit = null;
     opening = null;
     busy = false;
     banner = 'Your move.';
@@ -353,6 +359,7 @@ class RunController extends ChangeNotifier {
     bannerSide = 0;
     view = duel!.snap();
     targeting = null;
+    chosenPit = null;
     busy = false;
     opening = null;
     phase = Phase.duel;
@@ -375,6 +382,7 @@ class RunController extends ChangeNotifier {
     final d = duel = run.startDuel();
     view = d.snap();
     targeting = null;
+    chosenPit = null;
     busy = false;
     opening = null;
     bannerSide = 0;
@@ -448,6 +456,7 @@ class RunController extends ChangeNotifier {
     if (targeting == index) {
       if (spell.needsPit) {
         targeting = null;
+        chosenPit = null;
         banner = 'Your move.';
         notifyListeners();
       } else {
@@ -474,6 +483,14 @@ class RunController extends ChangeNotifier {
       return;
     }
     if (!canTap(pit)) return;
+    if (access.confirmMoves && chosenPit != pit) {
+      chosenPit = pit;
+      banner = 'Pit ${pit + 1} chosen. Tap it again to sow.';
+      bannerSide = 0;
+      notifyListeners();
+      return;
+    }
+    chosenPit = null;
     if (inLesson) {
       // Scripted step: show the sow, then explain it. The rival never moves.
       final l = lessons[lesson!];
@@ -493,6 +510,7 @@ class RunController extends ChangeNotifier {
   Future<void> _cast(int index, int? pit) async {
     final id = run.spellBook.removeAt(index);
     targeting = null;
+    chosenPit = null;
     await _act(() => duel!.cast(id, pit));
   }
 
@@ -612,9 +630,13 @@ class RunController extends ChangeNotifier {
     }
   }
 
+  /// How long a pause of [ms] lasts at the controller's speed and the
+  /// player's chosen pace. Speed 0 means no waiting at all.
+  int waitFor(int ms) => speed == 0 ? 0 : (ms / (speed * access.pace)).round();
+
   Future<void> _wait(int ms) => speed == 0
       ? Future<void>.value()
-      : Future<void>.delayed(Duration(milliseconds: (ms / speed).round()));
+      : Future<void>.delayed(Duration(milliseconds: waitFor(ms)));
 
   /// After a won duel: a boon first if a boss just fell, else the stall.
   void afterWin() {
@@ -671,6 +693,7 @@ class RunController extends ChangeNotifier {
     busy = false;
     opening = null;
     targeting = null;
+    chosenPit = null;
     phase = Phase.title;
     notifyListeners();
   }

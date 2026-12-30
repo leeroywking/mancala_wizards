@@ -2,7 +2,10 @@ import 'dart:math';
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 
+import '../core/board.dart';
 import '../core/content.dart';
 import '../game/run_controller.dart';
 import '../game/tutorial.dart';
@@ -10,6 +13,7 @@ import 'journey.dart';
 import 'opening.dart';
 import 'story.dart';
 import 'art.dart';
+import 'board_reader.dart';
 import 'duel_game.dart';
 import 'fx/duel_widgets.dart';
 import 'watercolor.dart';
@@ -295,6 +299,37 @@ class DuelScreen extends StatefulWidget {
 
 class _DuelScreenState extends State<DuelScreen> {
   late final DuelGame game = DuelGame(widget.c);
+  String _said = '';
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_key);
+    super.dispose();
+  }
+
+  /// Keys 1 to 6 are a tap on the player's pits 1 to 6, unless a menu or
+  /// panel is open over the duel.
+  bool _key(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    final n = int.tryParse(event.character ?? '');
+    if (n == null || n < 1 || n > Board.pitsPerSide) return false;
+    widget.c.tapPit(0, n - 1);
+    return true;
+  }
+
+  /// Reads each new line of the banner (or the lesson) to a screen reader.
+  void _announce(String line) {
+    if (line.isEmpty || line == _said) return;
+    _said = line;
+    SemanticsService.announce(line, TextDirection.ltr);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -304,6 +339,7 @@ class _DuelScreenState extends State<DuelScreen> {
     final rival = c.rival;
     final yourTurn = v.current == 0;
     final big = MediaQuery.textScalerOf(context).scale(1) > 1.05;
+    _announce(c.inLesson ? c.lessonText : c.banner);
     return Paper(
       child: Stack(
         children: [
@@ -410,7 +446,14 @@ class _DuelScreenState extends State<DuelScreen> {
                     ),
                   ),
                 ),
-              Expanded(child: GameWidget(game: game)),
+              Expanded(
+                child: Stack(
+                  children: [
+                    GameWidget(game: game),
+                    Positioned.fill(child: BoardReader(game, c)),
+                  ],
+                ),
+              ),
               // Player bar.
               SizedBox(
                 height: 64,
